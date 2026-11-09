@@ -5,14 +5,28 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { parseArgs } from 'node:util';
 import { conversionFixture, approveConversion } from './fixtures/conversion.mjs';
 import { generateKit } from '../scripts/project-agents.mjs';
 import { planInfrastructure, applyInfrastructure } from '../scripts/testing/infra.mjs';
+
+const { values } = parseArgs({ options: { headed: { type: 'boolean', default: false }, 'slow-mo': { type: 'string', default: '0' } } });
+const slowMo = Number(values['slow-mo']);
+if (!/^\d+$/.test(values['slow-mo']) || !Number.isSafeInteger(slowMo) || slowMo > 2000) {
+  throw new Error('--slow-mo must be an integer from 0 to 2000 milliseconds');
+}
+const headed = values.headed;
+console.log(`Browser smoke: ${headed ? 'headed' : 'headless'}, slowMo=${slowMo}ms`);
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'paf-browser-smoke-'));
 const bp = { schemaVersion: 1, project: { name: 'Acceptance demo', slug: 'acceptance-demo', kind: 'software', summary: 'Isolated browser testing', workingLanguage: 'English', capabilityPacks: ['browser-testing'] }, policies: { communicationLanguage: 'English', writeApproval: 'explicit', confidentiality: 'internal', sourceCitation: 'required', delegation: 'disabled' }, qualityCriteria: ['Every accepted outcome is verified'], sources: [] };
 await generateKit({ root, blueprint: bp, write: true });
 await applyInfrastructure(root, await planInfrastructure(root));
+// Apply observation settings only to this disposable smoke project.
+const configPath = path.join(root, 'playwright.bdd.config.ts');
+const config = await readFile(configPath, 'utf8');
+assert.ok(config.includes('use: { baseURL,'), 'Smoke scaffold must expose base browser options');
+await writeFile(configPath, config.replace('use: { baseURL,', `use: { headless: ${!headed}, launchOptions: { slowMo: ${slowMo} }, baseURL,`));
 const html = await readFile(new URL('./fixtures/browser-testing/application.html', import.meta.url), 'utf8');
 const server = createServer((request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(html); });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -20,7 +34,7 @@ const env = { ...process.env, E2E_BASE_URL: `http://127.0.0.1:${server.address()
 const run = (command, args, extra = {}) => new Promise((resolve, reject) => {
   const child = spawn(command, args, { cwd: root, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
-  const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('Smoke command timed out')); }, 60000);
+  const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('Smoke command timed out')); }, 60000 + slowMo * 50);
   child.stdout.on('data', (data) => { output += data; }); child.stderr.on('data', (data) => { output += data; });
   child.on('error', (error) => { clearTimeout(timer); reject(error); });
   child.on('close', (code) => { clearTimeout(timer); resolve({ code, output }); });
@@ -91,7 +105,7 @@ try {
   const failedCoverage = await run(process.execPath, [cli, 'check-coverage', '--registry', 'registry.json', '--mapping', 'mapping.json', '--run', 'failed-run.json']);
   assert.notEqual(failedCoverage.code, 0);
   // Exercise the actual specialized Test Agents MCP over stdio, without any platform install.
-  mcp = spawn(process.execPath, ['node_modules/playwright/cli.js', 'run-test-mcp-server', '--headless', '-c', 'playwright.bdd.config.ts'], { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  mcp = spawn(process.execPath, ['node_modules/playwright/cli.js', 'run-test-mcp-server', ...(!headed ? ['--headless'] : []), '-c', 'playwright.bdd.config.ts'], { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let sequence = 0, buffer = '', errors = '';
   const pending = new Map();
   mcp.stderr.on('data', (data) => { errors += data; });
@@ -118,7 +132,7 @@ try {
   assert.ok(!snapshot.isError, JSON.stringify(snapshot));
   assert.ok(JSON.stringify(snapshot).includes('Remove view'));
   await request('tools/call', { name: 'browser_close', arguments: {} });
-  console.log(JSON.stringify({ valid: true, root, conversion: 'questions, answers, approval and separate-repository bundle handoff passed', bdd: 'passed', intentionalDefect: 'failed-as-expected', coverage: 'passed-and-failed-as-expected', mcp: 'initialized, seed executed, browser snapshot inspected', platformSessions: 'not-run' }, null, 2));
+  console.log(JSON.stringify({ valid: true, root, headed, slowMo, conversion: 'questions, answers, approval and separate-repository bundle handoff passed', bdd: 'passed', intentionalDefect: 'failed-as-expected', coverage: 'passed-and-failed-as-expected', mcp: 'initialized, seed executed, browser snapshot inspected', platformSessions: 'not-run' }, null, 2));
 } finally {
   mcp?.kill('SIGTERM');
   await new Promise((resolve) => server.close(resolve));

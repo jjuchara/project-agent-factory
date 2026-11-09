@@ -112,4 +112,11 @@ features, bundles, registries, mappings, profiles, fixtures and evidence survive
 For development, run `npm ci` before `npm test`; `npm run test:browser` runs the explicit isolated
 Chromium/BDD/Test Agents MCP smoke and requires an installed Chromium browser and local process/network permissions.
 
+To watch the smoke in Chromium, run `npm run test:browser:headed` (500 ms between browser
+actions), or `npm run test:browser -- --headed --slow-mo 1000` for a custom delay.
+`--slow-mo` accepts integer milliseconds from 0 to 2000. The default stays headless with
+no delay. Observation options apply to both BDD runs (healthy and intentionally broken)
+and the MCP exploration seed in the disposable project; generated kits and user settings
+are unchanged. Headed runs require a graphical desktop. This is not an interactive debugger.
+
 Human BDD requirements can be checked with the generated `<slug>-bdd-spec` workflow (`check bdd`): it asks blocking analyst questions before technical conversion and binds explicit approval to the current report and scenario signatures. See [BDD workflow and manual acceptance](docs/browser-testing.md#human-to-technical-conversion-and-manual-acceptance).

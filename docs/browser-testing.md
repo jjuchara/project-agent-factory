@@ -158,6 +158,13 @@ checks against a controlled application, verifies an intentional linked-record d
 fails, checks coverage results, and exercises Test Agents MCP initialize/tools/seed/snapshot.
 It does not install a plugin into user configuration or run full conversational platform sessions.
 
+To watch the smoke in Chromium, run `npm run test:browser:headed` (500 ms between browser
+actions), or `npm run test:browser -- --headed --slow-mo 1000` for a custom delay.
+`--slow-mo` accepts integer milliseconds from 0 to 2000. The default stays headless with
+no delay. Observation options apply to both BDD runs (healthy and intentionally broken)
+and the MCP exploration seed in the disposable project; generated kits and user settings
+are unchanged. Headed runs require a graphical desktop. This is not an interactive debugger.
+
 Fresh evidence on 2026-11-05: 42 unit/regression tests pass, including analyst-only generation,
 standalone bundled CLI execution, dependency expansion, immutable handoff, bundle hashes and safe
 pack removal. The macOS Chromium/BDD/MCP smoke passes and preserves the intentional application
