@@ -350,3 +350,45 @@ generated project test-infra skill. Generation only adds portable skills/helpers
 browser installation, project MCP configuration, authentication/data fixtures and CI require their
 own reviewed setup operations. Existing Playwright projects are adapted rather than overwritten.
 See [browser testing](browser-testing.md) for commands, supported baseline and validation limits.
+
+## OpenCode V2
+
+Use OpenCode **2.4.1** as the verified baseline. V1 is unsupported. From the factory checkout,
+preview the global configuration with `node scripts/opencode-plugin-init.mjs --check`. After
+explicitly approving the exact diff, run the same command with `--write`. It registers the native
+`opencode/` package in `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, preserving JSON/JSONC
+settings and comments. Keep the checkout at that location. A fresh OpenCode session exposes
+`/project-agents-init`, `/project-agents-update`, `/project-docs-prepare` and
+`/project-agent-factory-help` with their original skill source paths for CLI resolution.
+To disconnect the factory, preview `--disable --check`, then authorize `--disable --write` separately.
+
+For a project kit, explicitly choose OpenCode during init/update and approve
+`"opencode": { "enabled": true }`. The optional `agentModel` uses `provider/model[#variant]`.
+Review generation dry-run and approve the usual project-kit write. Generation does not activate
+OpenCode. From the target repository, inspect the separate activation diff:
+
+```bash
+node .projectAgents/activation/opencode/bootstrap.mjs --check
+```
+
+After separate activation approval, run the same command with `--write`. It registers the
+project-owned bridge in `.opencode/opencode.json(c)` and links `.opencode/agents/<slug>` to managed
+agent definitions. Review executable runtime and role permissions first. Conflicting agent
+namespaces, ambiguous JSON/JSONC files and plugin options stop bootstrap. Resolve conflicts
+explicitly and preserve unrelated settings. Windows requires permission to create directory
+symlinks; Windows/Linux live smoke has not been performed.
+
+Open a fresh OpenCode session in the project or an ordinary nested directory. Check
+`/<slug>-help`, `/<slug>-status`, `/<slug>-learn` and agent IDs `<slug>/<logical-agent-id>`.
+Learn is explicit with a context reminder and no blocking completion hook. Managed updates retain
+activation. Adapter removal through generation state preserves seeds, memory, BDD/evidence and
+activation; the bridge becomes inert while runtime is absent. To disconnect it, preview
+`--disable --check`, then separately authorize `--disable --write`. Bootstrap code is project-owned;
+future migrations need an explicit reviewed edit. Config/link mutations are not a single filesystem
+transaction; inspect partial OS failures before retrying. Neither factory connection nor kit
+activation installs dependencies, models, browsers or MCP.
+
+`npm run test:opencode` performs native discovery in disposable XDG directories and a temporary
+project with a loopback server. It verifies factory/kit loading, agent discovery, help/status/learn
+registration and nested-directory behavior. It makes no model or MCP calls. Registration does not
+prove conversational behavior; live workflow and OpenCode MCP execution remain manual gates.

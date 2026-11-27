@@ -5,7 +5,7 @@ description: Use when the user asks to initialize project agents, create a tailo
 
 # Initialize project agents
 
-Create a project-owned repository-local Codex adapter and local-scope Claude Code plugin through a
+Create a project-owned repository-local Codex adapter, local-scope Claude Code plugin and optional OpenCode V2 adapter through a
 conversational, evidence-led workflow.
 The target may be a software repository, an analysis workspace, research, legal or audit work,
 documentation, product work, operations, or a mixed project.
@@ -144,3 +144,22 @@ or CI automatically. Run the generated test-infra workflow in the target project
 those separate changes. Preserve existing testing conventions and source confidentiality. Review
 capability removal separately: test specs, fixtures, profiles and evidence are project-owned and
 must not be removed with managed runtime files. Non-browser projects remain unchanged.
+
+## Optional OpenCode V2 adapter
+
+Ask explicitly whether to enable OpenCode V2 (baseline 2.4.1); do not infer selection from an
+installed CLI. Record `opencode: { "enabled": true }` and an optional `agentModel` in provider/model
+form. An absent section keeps the adapter disabled. Show the exact `.projectAgents/opencode`
+runtime/skills/agents, project-owned activation bridge, deny-first permissions, delegation targets
+and configuration preview. OpenCode commands attach their corresponding skills without shell
+substitution. Read-only roles cannot edit or use shell; permissions are tool policy, not an OS sandbox.
+
+Generation remains dry-run by default and does not activate OpenCode. After approved generation,
+run `node .projectAgents/activation/opencode/bootstrap.mjs --check`. Only after separate activation
+approval run the same command with `--write`; preserve existing JSON/JSONC settings and stop on
+conflicts. Open a new OpenCode session and check /<slug>-help, /<slug>-status and /<slug>-learn.
+Learning is explicit with a context reminder, without a blocking completion hook. MCP, dependencies
+and browser setup retain separate approvals. Managed updates preserve activation. Adapter removal
+uses generation-state hashes and preserves seeds, memory, specifications and evidence; the retained
+bridge becomes inert. To remove the connection, preview `--disable --check`, then authorize
+`--disable --write` separately. Never install the factory globally as part of kit generation.

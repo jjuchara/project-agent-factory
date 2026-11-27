@@ -7,7 +7,7 @@
 
 ## Current state
 
-Project Agent Factory is a project-agnostic meta-plugin for Codex and Claude Code. It interviews a user, analyses approved project evidence, and generates autonomous project-owned plugins for software, analysis, research, documentation, legal, audit, product, operations, or mixed work. Shared project context and logical catalogs feed separate platform adapters, manifests, agents, hooks, marketplaces, and installation flows.
+Project Agent Factory is a project-agnostic meta-plugin for Codex, Claude Code and opt-in OpenCode V2 (baseline 2.4.1). It interviews a user, analyses approved project evidence, and generates autonomous project-owned plugins for software, analysis, research, documentation, legal, audit, product, operations, or mixed work. Shared project context and logical catalogs feed separate platform adapters, manifests, agents, hooks, marketplaces, and installation flows.
 
 The companion global skill `$create-para-project` bootstraps the canonical Obsidian documentation,
 Git development root, repository instructions, and Herdr workspace environment for a new project.

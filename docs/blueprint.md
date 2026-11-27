@@ -32,3 +32,18 @@ The target-project testing profile is created by a separately approved setup wor
 blueprint generator. No URL, credentials, MCP server or Playwright installation is added to the
 shared logical blueprint. Project-owned features, bundles, registries, mappings, profiles, fixtures
 and evidence survive capability updates/removal. See [browser testing](browser-testing.md).
+
+## OpenCode V2 selection
+
+`opencode` is optional and disabled when omitted. If present, it requires boolean `enabled` and
+accepts optional `agentModel` in `provider/model[#variant]` form. Unknown fields are rejected.
+Example: `"opencode": { "enabled": true, "agentModel": "anthropic/claude-sonnet-5-5" }`.
+Model availability is checked by OpenCode at execution time, not by deterministic generation.
+The baseline is OpenCode 2.4.1; V1 is outside this contract. Existing blueprints create the same
+previous artifact set. Init/update explicitly ask for adapter selection and preview files,
+deny-first permissions, namespaced delegation and the separate activation step.
+
+Dry-run reports include OpenCode selection, baseline, permission limits and activation guidance;
+added/removed managed-skill paths include OpenCode. `validate-kit` reports adapter selection and
+checks its required managed artifacts against generation state. `validate-factory` includes the
+native factory package. Adding/removing the adapter follows ordinary managed/seed/block ownership.

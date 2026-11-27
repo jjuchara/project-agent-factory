@@ -3,12 +3,12 @@
   "owner": {
     "name": "Project Agent Factory contributors"
   },
-  "description": "Project-agnostic factory for autonomous Codex and Claude Code project plugins.",
+  "description": "Project-agnostic factory for autonomous Codex, Claude Code and opt-in OpenCode V2 project kits.",
   "plugins": [
     {
       "name": "project-agent-factory",
       "source": ".",
-      "description": "Creates autonomous Codex and Claude Code project plugins from approved project evidence.",
+      "description": "Creates autonomous Codex, Claude Code and opt-in OpenCode V2 project kits from approved project evidence.",
       "version": "0.1.0",
       "author": {
         "name": "Project Agent Factory contributors"

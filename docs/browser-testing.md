@@ -197,3 +197,33 @@ Manual acceptance in an analyst repository:
 6. In the code repository invoke `$<slug>-bdd-tests` with verify-handoff and the validated bundle, then request generation/run in an authorized test environment. Check each expected result, cleanup, coverage and execution evidence separately.
 
 2026-11-07 verification: 48 unit/regression tests pass. The separate analyst-to-consumer smoke validates questions, simulated answers/approval, bundle handoff, actual bddgen/Chromium execution, coverage and expected failure of an intentional defect; Test Agents MCP also passes. Live conversational agent sessions and GitLab fetch are not simulated by a CLI smoke and remain manual acceptance gates.
+
+## OpenCode V2 integration
+
+The static infrastructure audit reports root and `.opencode` JSON/JSONC configuration presence
+without executing it or claiming a live connection. Baseline is 2.4.1. After separate integration
+preview and approval, merge the specialized Test Agents server into V2 `mcp.servers`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "playwright-test": {
+        "type": "local",
+        "command": ["node", "<resolved-local-playwright-cli>", "run-test-mcp-server", "-c", "<absolute-config>"]
+      }
+    }
+  }
+}
+```
+
+Check installed CLI flags first, resolve paths in the approved application workspace and preserve
+unrelated JSONC settings/comments. Dependency installation, browser downloads and MCP configuration
+retain separate approvals. Kit activation performs none of them. Reload OpenCode, discover actual
+tools, call planner_setup_page/generator_setup_page and verify a real browser snapshot.
+
+Generated OpenCode roles deny undeclared MCP actions. The authorized parent workflow may use MCP
+directly; granting a child exact discovered `<server>_<tool>` actions requires a separate reviewed
+permission change. Do not grant broad MCP wildcards. Config presence is not execution evidence.
+The OpenCode native smoke runs without models/MCP; live conversational workflows and OpenCode MCP
+remain unverified. See the generated infrastructure reference for detailed setup boundaries.

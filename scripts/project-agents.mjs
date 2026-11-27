@@ -21,6 +21,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { opencodeArtifacts } from './opencode/render.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FACTORY_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -203,6 +204,14 @@ export const validateBlueprint = (blueprint) => {
       validateString(name, 'commands key');
       validateString(command, `commands.${name}`);
     }
+  }
+  if (blueprint.opencode !== undefined) {
+    const config = blueprint.opencode;
+    if (!config || typeof config !== 'object' || Array.isArray(config)) fail('opencode must be an object');
+    if (Object.keys(config).some((key) => !['enabled', 'agentModel'].includes(key))) fail('Unknown opencode field');
+    if (typeof config.enabled !== 'boolean') fail('opencode.enabled must be a boolean');
+    if (config.agentModel !== undefined && (typeof config.agentModel !== 'string'
+      || !/^[a-zA-Z0-9._-]+\/[^\s"\\]+$/.test(config.agentModel))) fail('opencode.agentModel must use provider/model[#variant]');
   }
   if (blueprint.claude !== undefined) {
     if (!blueprint.claude || typeof blueprint.claude !== 'object' || Array.isArray(blueprint.claude)) {
@@ -554,6 +563,14 @@ ${workflows.map((workflow) => `| \`${workflow.id}\` | \`$${publicSkillId(bluepri
 
 Skill commands are discovered only while Codex works inside this repository because they are stored
 under \`.agents/skills/\`.
+${blueprint.opencode?.enabled ? `
+## OpenCode V2 commands
+
+After separately approved activation, invoke the same public skill IDs with a slash, for example
+\`/${blueprint.project.slug}-help\`, \`/${blueprint.project.slug}-status\` and \`/${blueprint.project.slug}-learn\`.
+Agent IDs are \`${blueprint.project.slug}/<logical-agent-id>\`. The context hook loads project rules
+and the memory index for sessions belonging to this project. Learn is explicit and non-blocking.
+` : ''}
 
 ## Generated ownership
 
@@ -897,6 +914,24 @@ plugin ID outside this project's local scope; remove those only through a separa
 explicitly scoped uninstall.
 
 Open a new Claude Code session in this project after installation.
+${blueprint.opencode?.enabled ? `
+### OpenCode V2 (baseline 2.4.1)
+
+Review the runtime, agent permissions and exact configuration preview, then separately authorize activation:
+
+\`\`\`bash
+node .projectAgents/activation/opencode/bootstrap.mjs --check
+node .projectAgents/activation/opencode/bootstrap.mjs --write
+\`\`\`
+
+Open a new OpenCode session and invoke /${blueprint.project.slug}-help, /${blueprint.project.slug}-status
+and /${blueprint.project.slug}-learn. Agents use IDs ${blueprint.project.slug}/<logical-agent-id>.
+Generation does not activate this runtime. The project-owned activation bridge survives updates and
+becomes inert when the managed adapter is removed. To disconnect it, preview --disable --check,
+then separately authorize --disable --write. Keep activation files separate from managed runtime.
+Context is loaded per session; explicit learn has no blocking completion hook. Permissions are tool
+policy, not an OS sandbox. Dependencies, browsers and MCP each require separate setup approval.
+` : ''}
 
 ## Ownership
 
@@ -973,6 +1008,15 @@ export const buildArtifacts = (inputBlueprint) => {
     artifacts.push(artifact(`${KIT_ROOT}/workflows/definitions/${workflow.id}.md`, workflow.body));
     artifacts.push(artifact(`.agents/skills/${skillId}/SKILL.md`, renderWorkflowSkill(workflow, skillId)));
     artifacts.push(artifact(`${claudePluginRoot}/skills/${skillId}/SKILL.md`, renderWorkflowSkill(workflow, skillId)));
+  }
+  if (blueprint.opencode?.enabled) {
+    const skills = [
+      { id: usingProjectSkill, description: `Load ${blueprint.project.name} rules and evidence.`, content: renderUsingProjectSkill(blueprint, usingProjectSkill) },
+      { id: memorySkill, description: 'Record durable project memory.', content: renderMemorySkill(memorySkill) },
+      { id: selfLearningSkill, description: 'Review durable learning after substantial work.', content: renderSelfLearningSkill(selfLearningSkill) },
+      ...workflows.map((workflow) => ({ id: publicSkillId(blueprint, workflow.id), description: workflow.description, content: renderWorkflowSkill(workflow, publicSkillId(blueprint, workflow.id)) })),
+    ];
+    artifacts.push(...opencodeArtifacts({ blueprint, agents, skills }));
   }
   return { blueprint, agents, workflows, artifacts };
 };
@@ -1065,7 +1109,7 @@ export const planGeneration = async ({ root, blueprint, mergeAgents = false, for
   const collectManagedSkills = (action) => {
     const grouped = new Map();
     for (const change of changes.filter((item) => item.action === action)) {
-      const match = change.relativePath?.match(/(?:^\.agents|^\.projectAgents\/plugins\/[^/]+)\/skills\/([^/]+)\/SKILL\.md$/);
+      const match = change.relativePath?.match(/(?:^\.agents|^\.projectAgents\/opencode|^\.projectAgents\/plugins\/[^/]+)\/skills\/([^/]+)\/SKILL\.md$/);
       if (!match) continue;
       if (!grouped.has(match[1])) grouped.set(match[1], { id: match[1], paths: [] });
       grouped.get(match[1]).paths.push(change.relativePath);
@@ -1088,6 +1132,11 @@ export const planGeneration = async ({ root, blueprint, mergeAgents = false, for
       added: collectLogicalSkills('create'),
       removed: collectLogicalSkills('delete'),
     },
+    adapters: { codex: true, claude: true, opencode: {
+      enabled: Boolean(built.blueprint.opencode?.enabled), baseline: '2.4.1',
+      activation: 'separate --check / approved --write',
+      permissions: 'deny undeclared actions; shell asks only for writable shell-capable roles; no OS sandbox',
+    } },
   };
 };
 
@@ -1482,7 +1531,16 @@ export const validateKit = async (root) => {
     if (entry.path.endsWith('.json')) JSON.parse(content);
   }
   const invalid = results.filter((item) => ['missing', 'modified'].includes(item.status));
-  return { valid: invalid.length === 0, projectSlug: state.projectSlug, files: results, invalid };
+  const profilePath = safeJoin(root, `${KIT_ROOT}/project-profile.json`);
+  const profile = await exists(profilePath) ? await readJson(profilePath) : {};
+  const opencode = { enabled: Boolean(profile.opencode?.enabled), baseline: '2.4.1', activationManagedSeparately: true };
+  if (opencode.enabled) {
+    const expected = buildArtifacts(profile).artifacts.filter((item) => item.relativePath.startsWith(`${KIT_ROOT}/opencode/`));
+    for (const item of expected) {
+      if (!state.files.some((entry) => entry.path === item.relativePath)) invalid.push({ path: item.relativePath, status: 'untracked' });
+    }
+  }
+  return { valid: invalid.length === 0, projectSlug: state.projectSlug, files: results, invalid, adapters: { opencode } };
 };
 
 const validateFactory = async () => {
@@ -1509,6 +1567,12 @@ const validateFactory = async () => {
     fail('Claude marketplace does not expose project-agent-factory');
   }
   const required = [
+    'opencode/package.json',
+    'opencode/index.mjs',
+    'scripts/opencode-plugin-init.mjs',
+    'scripts/opencode/runtime.mjs',
+    'scripts/opencode/bootstrap.mjs',
+    'scripts/opencode/render.mjs',
     'skills/project-agents-init/SKILL.md',
     'skills/project-agents-update/SKILL.md',
     'skills/project-docs-prepare/SKILL.md',
@@ -1517,9 +1581,15 @@ const validateFactory = async () => {
   for (const relative of required) {
     if (!(await exists(path.join(FACTORY_ROOT, relative)))) fail(`Missing ${relative}`);
   }
+  const opencodeManifest = await readJson(path.join(FACTORY_ROOT, 'opencode/package.json'));
+  const opencodePlugin = (await import('../opencode/index.mjs')).default;
+  if (opencodeManifest.name !== 'project-agent-factory-opencode' || opencodeManifest.type !== 'module'
+    || opencodeManifest.exports?.['.'] !== './index.mjs' || opencodePlugin.id !== 'project-agent-factory'
+    || typeof opencodePlugin.setup !== 'function') fail('Invalid OpenCode V2 factory package');
   return {
     valid: true,
-    manifests: { codex: codexManifest.name, claude: claudeManifest.name },
+    manifests: { codex: codexManifest.name, claude: claudeManifest.name, opencode: opencodeManifest.name },
+    opencode: { baseline: '2.4.1', activation: 'explicit bootstrap', version: 2 },
     schema: path.relative(FACTORY_ROOT, BLUEPRINT_SCHEMA),
   };
 };
@@ -1567,6 +1637,7 @@ const main = async () => {
       capabilityPacks: result.capabilityPacks,
       managedSkills: result.managedSkills,
       logicalSkills: result.logicalSkills,
+      adapters: result.adapters,
       conflicts: result.changes
         .filter((change) => change.action === 'conflict')
         .map(({ relativePath, reason }) => ({ path: relativePath, reason })),

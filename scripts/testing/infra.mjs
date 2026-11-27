@@ -42,7 +42,15 @@ export async function auditInfrastructure(root) {
     schemaVersion: 1, packageManager: manager, lockfiles: locks.map(([file]) => file), workspace: Boolean(pkg.workspaces || entries.includes('pnpm-workspace.yaml')),
     dependencies: Object.fromEntries(Object.keys(VERSIONS).map((name) => [name, dependencies[name] ?? null])), installed,
     configurations, scripts: Object.keys(pkg.scripts ?? {}), profile: profile ? JSON.parse(profile) : null,
-    integrations: { claudeMcp: entries.includes('.mcp.json'), codexConfig: await readOptional(path.join(root, '.codex/config.toml')) !== null },
+    integrations: {
+      claudeMcp: entries.includes('.mcp.json'), codexConfig: await readOptional(path.join(root, '.codex/config.toml')) !== null,
+      opencode: {
+        version: 'V2 only; baseline 2.4.1 (not probed)',
+        configs: (await Promise.all(['opencode.json', 'opencode.jsonc', '.opencode/opencode.json', '.opencode/opencode.jsonc']
+          .map(async (file) => await readOptional(path.join(root, file)) === null ? null : file))).filter(Boolean),
+        note: 'Presence only; MCP connectivity and tool availability require a separately approved live check.',
+      },
+    },
     ci: { github: await readable(path.join(root, '.github/workflows')), gitlab: entries.includes('.gitlab-ci.yml') },
     liveChecks: { browser: 'not-run', application: 'not-run', authentication: 'not-run', dataIsolation: 'not-run', ci: 'not-run' },
     note: 'Static audit only. No config, package script, process, credentials or browser has been executed/read. Select the application workspace before planning in a monorepo.',

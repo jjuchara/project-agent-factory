@@ -4,7 +4,7 @@ Project Agent Factory has three strict boundaries.
 
 ## Factory runtime
 
-The factory can be installed as a Codex or Claude Code plugin. It contains the interview skill,
+The factory can be installed as a Codex, Claude Code or OpenCode V2 plugin. It contains the interview skill,
 schemas, safety rules, deterministic renderer, validators, and update workflow. It contains no
 project-specific facts, commands, MCP servers, industries, or coding assumptions. Optional model
 settings are isolated in platform adapters.
@@ -96,3 +96,52 @@ adopting the upstream healer's skip/fixme policy.
 See [browser testing](browser-testing.md) for ownership, execution and verification boundaries.
 
 The bdd-specification layer includes an agent-only human-to-technical converter and a deterministic check-bdd gate. The gate validates conversion schema, source hashes, readiness categories, traceability and Gherkin; it does not call an LLM or certify semantic truth. New bundles carry conversion and analyst approval evidence bound to exact scenario signatures. Legacy bundles remain compatible.
+
+## OpenCode V2 adapter
+
+The optional `opencode.enabled` switch adds `.projectAgents/opencode` without changing existing
+platform selection. Workflow skills use the same renderers as Codex/Claude; `skills.json` binds
+public project-slug IDs to their source files. V2 command transforms call `session.prompt` with the
+matching `{ id }` skill attachment, preserving user text, files, existing skills and delivery mode.
+No command template shell substitution is used. Factory registration retains the original
+`skills/<factory-skill>/SKILL.md` path, so its relative CLI locator remains valid.
+
+The native package exports `{ id, setup }`, the structural value returned by the V2 SDK's identity
+`Plugin.define`. No SDK dependency installation is required in the target kit. The package registers
+skill/command transforms and a `session.hook('context', ...)`, using V2 APIs only. See the official
+[server plugin contract](https://opencode.ai/docs/build/plugins/server/). Baseline is 2.4.1.
+
+Activation is separate: project-owned seed files in `.projectAgents/activation/opencode` register
+an inert-until-activated package, forward setup to managed runtime when present, and retain the
+JSONC bootstrap. Bootstrap adds one package entry in `.opencode/opencode.json(c)` and links
+`.opencode/agents/<slug>` to managed agent definitions. Native recursive discovery yields IDs
+`<slug>/<logical-agent-id>`. Linking a directory allows role additions/removal to follow managed
+updates without rewriting activation. JSONC edits preserve unrelated bytes and comments. Conflicts
+stop before mutations. Activation updates use explicit check/write, independently of kit generation.
+
+Managed removal uses the existing generation-state hash checks, retaining activation seeds and
+project knowledge. A bridge whose runtime was removed returns without registering capabilities;
+the dangling agent link contributes no definitions. Disconnecting the bridge/link is a separate
+bootstrap `--disable` operation. Re-enabling the adapter reuses preserved activation. Activation
+scripts themselves are project-owned; any future bootstrap migration needs an explicit reviewed edit.
+
+The context hook reads `session.get({sessionID}).location.directory` for every event, canonicalizes
+paths and excludes unrelated directories, nested Git repositories/kits and symlink escapes. It does
+not infer session ownership from `ctx.location`. It loads shared rules/navigation and memory index
+and reminds the user to invoke learn explicitly. Completion is never blocked by this adapter.
+
+2026-11-24 verification: 54 unit/regression tests, factory validation, the official Codex validator
+(rust-v0.150.0), Claude validation and diff whitespace checks pass. Native OpenCode 2.4.1 smoke
+passes factory/kit loading, help/status/learn registration, namespaced agents, nested discovery,
+neighboring-project isolation, managed adapter removal, inert bridge reload and explicit disconnect.
+Commands' skill attachments and context-hook session isolation have regression coverage. No model
+or OpenCode MCP was invoked; this smoke does not establish conversational acceptance. Claude's
+icon/OS-metadata notices remain advisory. No real user-project activation or release was performed.
+
+2026-11-27 pre-commit verification: all 54 tests, factory validation, Claude validation, the
+official Codex rust-v0.150.0 validator and whitespace checks pass again. The local Codex validator
+was byte-compared with its official versioned source. Claude's icon/OS-metadata notices remain
+advisory; `.DS_Store` is not tracked by Git. The current native smoke stops before discovery because
+installed OpenCode is 2.4.2 and the smoke requires exactly 2.4.1. The successful 2.4.1 evidence above
+is historical; compatibility with 2.4.2 is not established by this run. Model/MCP execution remains
+unverified.

@@ -30,3 +30,12 @@ specification core and generates project-slug-prefixed bdd-spec/test-infra/bdd-t
 Project kind never authorizes either pack. Target-project setup and integration have separate
 approvals. The generated kit works without this factory checkout. Do not imply generation installs
 dependencies or proves live browser/CI readiness.
+
+## OpenCode V2
+
+OpenCode 2.4.1 is the verified baseline; V1 is unsupported. Factory skills use their original source
+paths so CLI resolution still points to the factory checkout. Factory connection is separate:
+`node <factory-root>/scripts/opencode-plugin-init.mjs --check`, then explicitly authorized `--write`.
+Generated kits opt in with `opencode.enabled`; activation uses their own
+`.projectAgents/activation/opencode/bootstrap.mjs --check` and separately approved `--write`.
+Use /<slug>-help, /<slug>-status and /<slug>-learn. No blocking Stop hook is promised.

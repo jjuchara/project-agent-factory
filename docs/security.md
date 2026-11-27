@@ -62,3 +62,28 @@ Application defects must remain visible failures. Neither upstream healing nor m
 configuration may silently skip acceptance criteria or weaken assertions. Coverage metadata requires
 reviewed assertion semantics, fresh execution evidence, complete expected instance/project scope
 and confirmed test environment identity. See [browser testing](browser-testing.md).
+
+## OpenCode V2 permissions and activation
+
+Generation creates dormant runtime files; OpenCode activation and global factory connection each
+need their own explicit approval after bootstrap `--check`. `--write` edits only the plugin array
+and the kit's agent-directory link. It rejects ambiguous JSON/JSONC pairs, duplicate top-level keys,
+V1 config fields, owned entries with options, and foreign links/directories at the activation path.
+Comments and unrelated settings are retained. Config paths cannot traverse user-created symlinks;
+macOS system `/tmp` and `/var` aliases are allowed. Atomicity is per file, not a filesystem-wide
+transaction; inspect any partial filesystem failure before retrying.
+
+Every generated OpenCode role starts with a deny-all permission rule. Declared `read` permits read;
+`search` permits glob/grep. Declared write/shell capabilities permit `edit`/`shell` with `ask` only
+when the logical role is writable. A read-only role denies both even if its capabilities list shell.
+Undeclared web, MCP, skill, external-directory and Code Mode actions remain denied. Delegation
+permits only namespaced `allowedAgents`, filters writable targets under `read-only` delegation and
+permits none under `disabled`. User/system platform policy can impose additional restrictions.
+See [V2 permission semantics](https://opencode.ai/docs/permissions/).
+
+These are OpenCode tool permission rules, not an OS sandbox. Shell approval authorizes a real
+process with its OS privileges. Primary agents retain the user's own platform configuration.
+The context hook checks the actual session directory on every call and canonicalizes each context
+file before reading it. Unresolvable or foreign sessions receive no injected project context.
+OpenCode learn is explicit and non-blocking. MCP, dependencies, browsers, authentication and CI
+remain independent approvals; activation never configures them.

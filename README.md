@@ -1,6 +1,6 @@
 # Project Agent Factory
 
-Project Agent Factory is a project-agnostic meta-plugin for Codex and Claude Code. It interviews a
+Project Agent Factory is a project-agnostic meta-plugin for Codex, Claude Code and OpenCode V2. It interviews a
 user, inspects a repository or document workspace, analyses user-approved evidence, and generates
 autonomous platform adapters owned by that project.
 
@@ -16,7 +16,7 @@ project-agent-factory            generated project kit
   interview and inspection        .projectAgents/context
   evidence/profile blueprint      .projectAgents/docs and memory
   schemas and safety checks        project-specific agents and workflows
-  deterministic generator         autonomous Codex and Claude Code adapters
+  deterministic generator         Codex, Claude Code and opt-in OpenCode V2 adapters
 ```
 
 The generated kit has no runtime dependency on this factory. Running the factory again is an
@@ -35,11 +35,11 @@ globally for the current Codex or Claude Code platform, and the other generates 
 project kit/plugin from the target project. Both preserve explicit approval boundaries for project
 files, user configuration, hook trust, and local-scope Claude plugin installation.
 
-Install the factory in Codex or Claude Code, open the target project, and invoke
+Connect the factory in Codex, Claude Code or OpenCode V2, open the target project, and invoke
 `project-agents-init`. The skill runs a read-only discovery phase, asks for project documentation,
 shows a sourced project card and blueprint, and waits for approval before writing anything. One
-approved blueprint produces shared project knowledge, a repository-local Codex adapter, and a
-local-scope Claude Code plugin.
+approved blueprint produces shared project knowledge, a repository-local Codex adapter, a
+local-scope Claude Code plugin and, when explicitly selected, an OpenCode V2 adapter.
 
 For a substantial or unclear documentation corpus, invoke `project-docs-prepare` first. It builds a
 read-only map of document metadata, Markdown headings, local links, exact-content duplicates,
@@ -77,7 +77,7 @@ npm run validate:claude
 python3 /path/to/plugin-creator/scripts/validate_plugin.py .
 ```
 
-The blueprint and logical catalogs remain vendor-neutral. Optional `codex` and `claude` sections
+The blueprint and logical catalogs remain vendor-neutral. Optional `codex`, `claude` and `opencode` sections
 configure only their respective agent adapters. Codex discovers generated skills, agents, and hooks
 from `.agents/` and `.codex/` only while working in that repository; it requires no generated plugin
 installation or user-level marketplace registration. Claude Code installation remains a separate
@@ -120,3 +120,32 @@ and the MCP exploration seed in the disposable project; generated kits and user 
 are unchanged. Headed runs require a graphical desktop. This is not an interactive debugger.
 
 Human BDD requirements can be checked with the generated `<slug>-bdd-spec` workflow (`check bdd`): it asks blocking analyst questions before technical conversion and binds explicit approval to the current report and scenario signatures. See [BDD workflow and manual acceptance](docs/browser-testing.md#human-to-technical-conversion-and-manual-acceptance).
+
+## Optional OpenCode V2
+
+OpenCode V2 baseline is **2.4.1**; V1 is unsupported. Enable kit generation explicitly with
+`"opencode": { "enabled": true }` in the approved blueprint. An optional `agentModel` uses
+`provider/model[#variant]`. Omitting the section preserves the previous artifact set.
+
+To connect the factory itself, preview `node scripts/opencode-plugin-init.mjs --check`, then run
+`--write` only after separate installation approval. It registers the native package at `opencode/`
+in global OpenCode JSON/JSONC settings and retains original skill source paths for CLI resolution.
+
+Generated runtime, skills and agents live in `.projectAgents/opencode`. Generation does not activate
+them. Preview `node .projectAgents/activation/opencode/bootstrap.mjs --check`, authorize the exact
+diff separately, then use `--write`. The project-owned bridge survives updates; removal of unchanged
+managed runtime leaves it inert. To disconnect, preview `--disable --check`, then authorize
+`--disable --write`. Conflicting configuration or agent links stop bootstrap.
+
+Open a fresh OpenCode session and invoke `/<slug>-help`, `/<slug>-status` and `/<slug>-learn`.
+Commands attach skills without shell substitution. Native agents use `<slug>/<logical-agent-id>`.
+The context hook resolves each session's project and loads rules and the memory index. Learning is
+explicit with a context reminder; OpenCode has no blocking completion hook in this version.
+Agent permissions deny undeclared actions; read-only roles cannot edit or use shell. Writable roles
+with shell capability ask before shell use. These rules are tool policy, not an OS sandbox.
+
+`npm run test:opencode` runs an isolated native discovery smoke using installed OpenCode 2.4.1,
+temporary XDG directories and a loopback server. It verifies factory/kit loading, agent discovery,
+help/status/learn registration, nested startup and absence of kit commands in a neighboring project.
+It makes no model or MCP calls. Conversational workflows and OpenCode MCP remain manual gates.
+See [installation](docs/installation.md#opencode-v2) and [architecture](docs/architecture.md#opencode-v2-adapter).

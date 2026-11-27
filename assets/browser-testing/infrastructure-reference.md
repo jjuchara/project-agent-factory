@@ -17,3 +17,17 @@ The parent workflow can use MCP tools directly. Delegation is optional. Discover
 ## CI
 
 Use existing provider conventions. A job needs: runtime setup, frozen lockfile installation, `playwright install --with-deps chromium` using the local binary on supported Linux runners, confirmed service/application startup or E2E_BASE_URL, `bddgen -c <config>`, `playwright test -c <config> --project=bdd-chromium`, and always-retained JSON/HTML/traces. Use the same config for generation/run. Pin reviewed action/dependency versions per project policy. Report CI as unverified until a real job runs. The helper does not guess a provider or overwrite workflows.
+
+## OpenCode V2 Test Agents MCP (baseline 2.4.1)
+
+Audit `opencode.json(c)` and `.opencode/opencode.json(c)` before planning a merge. After separate
+integration approval, preserve JSONC comments and unrelated settings and merge
+`mcp.servers["playwright-test"] = { "type": "local", "command": ["node", <resolved-local-playwright-cli>,
+"run-test-mcp-server", "-c", <absolute-config>] }`. This is V2 `mcp.servers`, not the V1 MCP shape.
+Resolve paths in the chosen application workspace and check local CLI flags first. Do not install
+MCP, dependencies or browsers during kit activation. Each installation requires its own approval.
+Reload OpenCode and discover actual tools; run planner_setup_page or generator_setup_page before
+exploration and confirm the browser snapshot in a real session. Generated roles deny undeclared
+MCP actions; use the authorized parent workflow, or review a separate narrowly scoped permission
+change for the exact installed `<server>_<tool>` actions. Configuration presence proves no live MCP
+connection. Do not turn on broad MCP wildcard permissions.

@@ -389,3 +389,11 @@ commands, skills, agents и hooks загружаться не должны.
 
 Не добавляйте пользовательские каталоги Codex, токены, credentials или локальные marketplace из
 домашнего каталога.
+
+## OpenCode V2
+
+Для opt-in OpenCode V2 (baseline 2.4.1) используйте отдельный
+[контракт установки](docs/installation.md#opencode-v2). Генерация kit не активирует OpenCode:
+сначала проверьте `.projectAgents/activation/opencode/bootstrap.mjs --check`, затем отдельно
+подтвердите `--write`. Публичные команды: `/<slug>-help`, `/<slug>-status`, `/<slug>-learn`.
+MCP, зависимости и браузеры требуют собственных подтверждений. V1 не поддерживается.

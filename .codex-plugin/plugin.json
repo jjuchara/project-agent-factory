@@ -1,7 +1,7 @@
 {
   "name": "project-agent-factory",
   "version": "0.1.0+codex.20260831155307",
-  "description": "Creates autonomous Codex and Claude Code project plugins from an approved project profile and evidence set.",
+  "description": "Creates autonomous Codex, Claude Code and opt-in OpenCode V2 project kits from an approved project profile and evidence set.",
   "author": {
     "name": "Project Agent Factory contributors"
   },
@@ -17,8 +17,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Project Agent Factory",
-    "shortDescription": "Build tailored Codex and Claude Code plugins.",
-    "longDescription": "Interviews the user, analyses approved project evidence, and generates autonomous project-owned Codex and Claude Code plugins with shared context, agents, workflows, memory, hooks, and validation.",
+    "shortDescription": "Build tailored project agent kits.",
+    "longDescription": "Interviews the user, analyses approved project evidence, and generates autonomous project-owned Codex, Claude Code and opt-in OpenCode V2 adapters with shared context, agents, workflows, memory, hooks, and validation.",
     "developerName": "Project Agent Factory contributors",
     "category": "Productivity",
     "capabilities": [
