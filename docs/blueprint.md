@@ -47,3 +47,10 @@ Dry-run reports include OpenCode selection, baseline, permission limits and acti
 added/removed managed-skill paths include OpenCode. `validate-kit` reports adapter selection and
 checks its required managed artifacts against generation state. `validate-factory` includes the
 native factory package. Adding/removing the adapter follows ordinary managed/seed/block ownership.
+
+## DeepSeek Harness
+
+Optional `dsh: { "enabled": true }` enables the dsh adapter, pinned to baseline 0.2.3-alpha.2.
+`enabled` must be a boolean; no additional dsh fields are accepted. An absent/disabled section
+adds no dsh artifacts. Model settings inherit from the native parent. Logical capabilities,
+delegation and workflow definitions remain shared; activation is separately approved. See [dsh](dsh.md).

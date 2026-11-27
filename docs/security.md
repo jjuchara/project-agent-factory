@@ -87,3 +87,18 @@ The context hook checks the actual session directory on every call and canonical
 file before reading it. Unresolvable or foreign sessions receive no injected project context.
 OpenCode learn is explicit and non-blocking. MCP, dependencies, browsers, authentication and CI
 remain independent approvals; activation never configures them.
+
+## DeepSeek Harness permissions and activation
+
+The dsh adapter uses native role allow masks plus monotonic guards, including denial of later
+scoped tools. Read-only forbids write/shell; writable declared write/shell uses native approval.
+Parent role allowlists and read-only/disabled delegation apply to independent native spawn;
+compositions missing preset/delegation services expose no named delegation. These are tool
+restrictions, not an OS sandbox. Native generic delegation, undeclared web/MCP and other end
+capabilities remain denied for roles. Primary agents retain their own platform settings.
+
+Skill list/load and context injection check the effective project directory, excluding nested
+repositories/kits and symlink escapes. Activation only creates a separately reviewed --patch
+overlay; modified overlays and user symlink paths conflict. Profile bundle installation, hook
+trust, MCP and credentials remain separate approvals. Managed removal preserves project-owned
+activation and knowledge; the bridge is inert on reload. See [dsh lifecycle](dsh.md).

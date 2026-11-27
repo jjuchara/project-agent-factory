@@ -39,3 +39,12 @@ paths so CLI resolution still points to the factory checkout. Factory connection
 Generated kits opt in with `opencode.enabled`; activation uses their own
 `.projectAgents/activation/opencode/bootstrap.mjs --check` and separately approved `--write`.
 Use /<slug>-help, /<slug>-status and /<slug>-learn. No blocking Stop hook is promised.
+
+## DeepSeek Harness
+
+The Factory and autonomous project kits support opt-in dsh baseline 0.2.3-alpha.2.
+Factory connection preview: `node <factory-root>/scripts/dsh-plugin-init.mjs --check`.
+Generated kits use `dsh.enabled` and their own activation bootstrap --check; --write and
+launching with the shown --patch are separate approval boundaries. Native bundle installation
+changes a selected profile and needs its own approval. Named delegation requires native presets
+and independent spawn; otherwise skills/context still work. Learn is explicit and non-blocking.

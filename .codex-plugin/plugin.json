@@ -1,7 +1,7 @@
 {
   "name": "project-agent-factory",
   "version": "0.1.0+codex.20260831155307",
-  "description": "Creates autonomous Codex, Claude Code and opt-in OpenCode V2 project kits from an approved project profile and evidence set.",
+  "description": "Creates autonomous Codex, Claude Code, opt-in OpenCode V2 and DeepSeek Harness project kits from an approved project profile and evidence set.",
   "author": {
     "name": "Project Agent Factory contributors"
   },
@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Project Agent Factory",
     "shortDescription": "Build tailored project agent kits.",
-    "longDescription": "Interviews the user, analyses approved project evidence, and generates autonomous project-owned Codex, Claude Code and opt-in OpenCode V2 adapters with shared context, agents, workflows, memory, hooks, and validation.",
+    "longDescription": "Interviews the user, analyses approved project evidence, and generates autonomous project-owned Codex, Claude Code, opt-in OpenCode V2 and DeepSeek Harness adapters with shared context, agents, workflows, memory, hooks, and validation.",
     "developerName": "Project Agent Factory contributors",
     "category": "Productivity",
     "capabilities": [

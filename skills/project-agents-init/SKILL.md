@@ -5,7 +5,7 @@ description: Use when the user asks to initialize project agents, create a tailo
 
 # Initialize project agents
 
-Create a project-owned repository-local Codex adapter, local-scope Claude Code plugin and optional OpenCode V2 adapter through a
+Create a project-owned repository-local Codex adapter, local-scope Claude Code plugin and optional OpenCode V2/dsh adapters through a
 conversational, evidence-led workflow.
 The target may be a software repository, an analysis workspace, research, legal or audit work,
 documentation, product work, operations, or a mixed project.
@@ -163,3 +163,19 @@ and browser setup retain separate approvals. Managed updates preserve activation
 uses generation-state hashes and preserves seeds, memory, specifications and evidence; the retained
 bridge becomes inert. To remove the connection, preview `--disable --check`, then authorize
 `--disable --write` separately. Never install the factory globally as part of kit generation.
+
+## Optional DeepSeek Harness adapter
+
+Offer dsh explicitly; record `dsh: { "enabled": true }` only in an approved blueprint.
+The baseline is 0.2.3-alpha.2. Show managed `.projectAgents/dsh` runtime/skills/roles and
+project-owned `.projectAgents/activation/dsh` separately. Read-only roles deny shell/write;
+native presets and independent spawn are required for named delegation. Without those services
+only skills/context are available. Generated kits remain independent of this Factory.
+
+Generation does not activate dsh. Preview `node .projectAgents/activation/dsh/bootstrap.mjs --check`;
+only after separate activation approval use `--write`, then launch with its returned
+`web --patch <absolute-path>` arguments. Profiles, hooks, MCP and package installs remain separate.
+Update/removal preserve seeds and project knowledge; the bridge is inert on reload without runtime.
+Disconnect only the overlay with preview `--disable --check` and separately approved
+`--disable --write`, then omit that --patch argument. Native profile installations are separate.
+Never install the Factory into a user profile as part of project generation.

@@ -4,7 +4,7 @@ Project Agent Factory has three strict boundaries.
 
 ## Factory runtime
 
-The factory can be installed as a Codex, Claude Code or OpenCode V2 plugin. It contains the interview skill,
+The factory can be installed as a Codex, Claude Code, OpenCode V2 or DeepSeek Harness plugin. It contains the interview skill,
 schemas, safety rules, deterministic renderer, validators, and update workflow. It contains no
 project-specific facts, commands, MCP servers, industries, or coding assumptions. Optional model
 settings are isolated in platform adapters.
@@ -145,3 +145,14 @@ advisory; `.DS_Store` is not tracked by Git. The current native smoke stops befo
 installed OpenCode is 2.4.2 and the smoke requires exactly 2.4.1. The successful 2.4.1 evidence above
 is historical; compatibility with 2.4.2 is not established by this run. Model/MCP execution remains
 unverified.
+
+## DeepSeek Harness adapter
+
+The fourth, opt-in adapter isolates native Cordis APIs in `scripts/dsh`. The Factory entrypoint
+in `dsh/` retains original skill resource paths; generated kits copy the runtime and shared
+workflow output beneath `.projectAgents/dsh` and remain independent of the Factory.
+The provider and prompt context use the effective session workspace; roles use native presets,
+allow masks and a monotonic guard. Delegation requires the preset registry and independent spawn.
+Activation seeds and explicit overlay/bootstrap are separate from managed runtime and generation.
+No user profile, dependencies or integrations are changed by generation. See [dsh](dsh.md)
+for exact permissions, baseline, lifecycle and the limits of native smoke evidence.

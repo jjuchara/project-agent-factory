@@ -1,6 +1,6 @@
 # Project Agent Factory
 
-Project Agent Factory is a project-agnostic meta-plugin for Codex, Claude Code and OpenCode V2. It interviews a
+Project Agent Factory is a project-agnostic meta-plugin for Codex, Claude Code, OpenCode V2 and DeepSeek Harness. It interviews a
 user, inspects a repository or document workspace, analyses user-approved evidence, and generates
 autonomous platform adapters owned by that project.
 
@@ -16,7 +16,7 @@ project-agent-factory            generated project kit
   interview and inspection        .projectAgents/context
   evidence/profile blueprint      .projectAgents/docs and memory
   schemas and safety checks        project-specific agents and workflows
-  deterministic generator         Codex, Claude Code and opt-in OpenCode V2 adapters
+  deterministic generator         Codex, Claude Code, opt-in OpenCode V2 and DeepSeek Harness adapters
 ```
 
 The generated kit has no runtime dependency on this factory. Running the factory again is an
@@ -35,11 +35,11 @@ globally for the current Codex or Claude Code platform, and the other generates 
 project kit/plugin from the target project. Both preserve explicit approval boundaries for project
 files, user configuration, hook trust, and local-scope Claude plugin installation.
 
-Connect the factory in Codex, Claude Code or OpenCode V2, open the target project, and invoke
+Connect the factory in Codex, Claude Code, OpenCode V2 or DeepSeek Harness, open the target project, and invoke
 `project-agents-init`. The skill runs a read-only discovery phase, asks for project documentation,
 shows a sourced project card and blueprint, and waits for approval before writing anything. One
 approved blueprint produces shared project knowledge, a repository-local Codex adapter, a
-local-scope Claude Code plugin and, when explicitly selected, an OpenCode V2 adapter.
+local-scope Claude Code plugin and, when explicitly selected, OpenCode V2 and dsh adapters.
 
 For a substantial or unclear documentation corpus, invoke `project-docs-prepare` first. It builds a
 read-only map of document metadata, Markdown headings, local links, exact-content duplicates,
@@ -77,7 +77,7 @@ npm run validate:claude
 python3 /path/to/plugin-creator/scripts/validate_plugin.py .
 ```
 
-The blueprint and logical catalogs remain vendor-neutral. Optional `codex`, `claude` and `opencode` sections
+The blueprint and logical catalogs remain vendor-neutral. Optional `codex`, `claude`, `opencode` and `dsh` sections
 configure only their respective agent adapters. Codex discovers generated skills, agents, and hooks
 from `.agents/` and `.codex/` only while working in that repository; it requires no generated plugin
 installation or user-level marketplace registration. Claude Code installation remains a separate
@@ -149,3 +149,12 @@ temporary XDG directories and a loopback server. It verifies factory/kit loading
 help/status/learn registration, nested startup and absence of kit commands in a neighboring project.
 It makes no model or MCP calls. Conversational workflows and OpenCode MCP remain manual gates.
 See [installation](docs/installation.md#opencode-v2) and [architecture](docs/architecture.md#opencode-v2-adapter).
+
+## Optional DeepSeek Harness
+
+Enable `dsh: { "enabled": true }` in an approved blueprint for an autonomous dsh adapter.
+Baseline is **0.2.3-alpha.2**, requiring Node `^24.22.3 || >=26.13.1` to run dsh. The Factory
+also runs as a native Cordis plugin. Preview its connection with
+`node scripts/dsh-plugin-init.mjs --check`; generated kits use
+`.projectAgents/activation/dsh/bootstrap.mjs --check`. Activation and profile installation
+require separate approval. See [dsh contracts and verification](docs/dsh.md).

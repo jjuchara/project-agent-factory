@@ -43,6 +43,11 @@ export async function auditInfrastructure(root) {
     dependencies: Object.fromEntries(Object.keys(VERSIONS).map((name) => [name, dependencies[name] ?? null])), installed,
     configurations, scripts: Object.keys(pkg.scripts ?? {}), profile: profile ? JSON.parse(profile) : null,
     integrations: {
+      dsh: {
+        version: 'baseline 0.2.3-alpha.2 (not probed)',
+        configs: entries.includes('.dsh') ? ['.dsh'] : [],
+        note: 'Presence only; profile overlays, MCP connectivity and tool availability require a separately approved live check.',
+      },
       claudeMcp: entries.includes('.mcp.json'), codexConfig: await readOptional(path.join(root, '.codex/config.toml')) !== null,
       opencode: {
         version: 'V2 only; baseline 2.4.1 (not probed)',

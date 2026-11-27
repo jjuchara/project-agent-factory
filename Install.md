@@ -397,3 +397,13 @@ commands, skills, agents и hooks загружаться не должны.
 сначала проверьте `.projectAgents/activation/opencode/bootstrap.mjs --check`, затем отдельно
 подтвердите `--write`. Публичные команды: `/<slug>-help`, `/<slug>-status`, `/<slug>-learn`.
 MCP, зависимости и браузеры требуют собственных подтверждений. V1 не поддерживается.
+
+## Опционально: DeepSeek Harness
+
+Включите `dsh: { "enabled": true }` в утверждённом blueprint. После генерации отдельно
+проверьте `node .projectAgents/activation/dsh/bootstrap.mjs --check`, разрешите `--write`
+и запустите dsh с показанным `web --patch <path>`. Baseline — `0.2.3-alpha.2`.
+Bootstrap не меняет profiles, MCP или credentials. Для удаления overlay сначала проверьте
+`--disable --check`, затем отдельно разрешите `--disable --write` и уберите его `--patch`
+из последующих запусков. Native profile installations удаляются отдельно.
+См. [подробный контракт](docs/dsh.md).

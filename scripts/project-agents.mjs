@@ -22,6 +22,8 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { opencodeArtifacts } from './opencode/render.mjs';
+import { dshArtifacts } from './dsh/render.mjs';
+import { BASELINE as DSH_BASELINE } from './dsh/runtime.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FACTORY_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -204,6 +206,12 @@ export const validateBlueprint = (blueprint) => {
       validateString(name, 'commands key');
       validateString(command, `commands.${name}`);
     }
+  }
+  if (blueprint.dsh !== undefined) {
+    const config = blueprint.dsh;
+    if (!config || typeof config !== 'object' || Array.isArray(config)) fail('dsh must be an object');
+    if (Object.keys(config).some((key) => key !== 'enabled')) fail('Unknown dsh field');
+    if (typeof config.enabled !== 'boolean') fail('dsh.enabled must be a boolean');
   }
   if (blueprint.opencode !== undefined) {
     const config = blueprint.opencode;
@@ -571,6 +579,17 @@ After separately approved activation, invoke the same public skill IDs with a sl
 Agent IDs are \`${blueprint.project.slug}/<logical-agent-id>\`. The context hook loads project rules
 and the memory index for sessions belonging to this project. Learn is explicit and non-blocking.
 ` : ''}
+${blueprint.dsh?.enabled ? `
+## DeepSeek Harness workflows
+
+After separately approved activation, use the native skills \`${blueprint.project.slug}-help\`,
+\`${blueprint.project.slug}-status\` and \`${blueprint.project.slug}-learn\` in this project.
+The adapter loads shared rules/navigation/memory for the effective session workspace only.
+Native presets use \`${blueprint.project.slug}-project-kit/<logical-agent-id>\`.
+Use \`${blueprint.project.slug.replaceAll('-', '_')}_project_kit_delegate\` for allowed role delegation;
+this requires the native preset registry and independent spawn provider. Read-only roles cannot
+write or run shell. Learn is explicit; no blocking completion hook is installed.
+` : ''}
 
 ## Generated ownership
 
@@ -932,6 +951,23 @@ then separately authorize --disable --write. Keep activation files separate from
 Context is loaded per session; explicit learn has no blocking completion hook. Permissions are tool
 policy, not an OS sandbox. Dependencies, browsers and MCP each require separate setup approval.
 ` : ''}
+${blueprint.dsh?.enabled ? `
+### DeepSeek Harness (baseline ${DSH_BASELINE})
+
+Review the adapter and preview its overlay with
+\`node .projectAgents/activation/dsh/bootstrap.mjs --check\`.
+After separate activation approval, use \`--write\` and launch dsh with the returned
+\`web --patch <absolute-overlay-path>\` arguments. Generation never launches or installs dsh.
+Alternatively, separately authorize native bundle installation of the activation directory
+into a selected profile. The bootstrap itself never edits profiles, MCP or credentials.
+
+Use ${blueprint.project.slug}-help/status/learn native skills. Named delegation requires the
+native preset registry and independent spawn backend; it is unavailable in compositions missing
+those services. Read-only roles deny shell/write; other declared writes/shell use native approval.
+Tool policy is not an OS sandbox. Managed removal preserves seeds and makes the bridge inert on
+reload. Preview --disable --check, then separately approve --disable --write to remove the overlay;
+omit its --patch argument on subsequent launches. Native profile installations are removed separately.
+` : ''}
 
 ## Ownership
 
@@ -1009,7 +1045,7 @@ export const buildArtifacts = (inputBlueprint) => {
     artifacts.push(artifact(`.agents/skills/${skillId}/SKILL.md`, renderWorkflowSkill(workflow, skillId)));
     artifacts.push(artifact(`${claudePluginRoot}/skills/${skillId}/SKILL.md`, renderWorkflowSkill(workflow, skillId)));
   }
-  if (blueprint.opencode?.enabled) {
+  if (blueprint.opencode?.enabled || blueprint.dsh?.enabled) {
     const skills = [
       { id: usingProjectSkill, description: `Load ${blueprint.project.name} rules and evidence.`, content: renderUsingProjectSkill(blueprint, usingProjectSkill) },
       { id: memorySkill, description: 'Record durable project memory.', content: renderMemorySkill(memorySkill) },
@@ -1017,6 +1053,7 @@ export const buildArtifacts = (inputBlueprint) => {
       ...workflows.map((workflow) => ({ id: publicSkillId(blueprint, workflow.id), description: workflow.description, content: renderWorkflowSkill(workflow, publicSkillId(blueprint, workflow.id)) })),
     ];
     artifacts.push(...opencodeArtifacts({ blueprint, agents, skills }));
+    artifacts.push(...dshArtifacts({ blueprint, agents, skills }));
   }
   return { blueprint, agents, workflows, artifacts };
 };
@@ -1109,7 +1146,7 @@ export const planGeneration = async ({ root, blueprint, mergeAgents = false, for
   const collectManagedSkills = (action) => {
     const grouped = new Map();
     for (const change of changes.filter((item) => item.action === action)) {
-      const match = change.relativePath?.match(/(?:^\.agents|^\.projectAgents\/opencode|^\.projectAgents\/plugins\/[^/]+)\/skills\/([^/]+)\/SKILL\.md$/);
+      const match = change.relativePath?.match(/(?:^\.agents|^\.projectAgents\/(?:opencode|dsh)|^\.projectAgents\/plugins\/[^/]+)\/skills\/([^/]+)\/SKILL\.md$/);
       if (!match) continue;
       if (!grouped.has(match[1])) grouped.set(match[1], { id: match[1], paths: [] });
       grouped.get(match[1]).paths.push(change.relativePath);
@@ -1132,7 +1169,11 @@ export const planGeneration = async ({ root, blueprint, mergeAgents = false, for
       added: collectLogicalSkills('create'),
       removed: collectLogicalSkills('delete'),
     },
-    adapters: { codex: true, claude: true, opencode: {
+    adapters: { codex: true, claude: true, dsh: {
+      enabled: Boolean(built.blueprint.dsh?.enabled), baseline: DSH_BASELINE,
+      activation: 'separate overlay --check / approved --write; explicit --patch launch',
+      delegation: 'native preset registry and independent spawn required; otherwise unavailable',
+    }, opencode: {
       enabled: Boolean(built.blueprint.opencode?.enabled), baseline: '2.4.1',
       activation: 'separate --check / approved --write',
       permissions: 'deny undeclared actions; shell asks only for writable shell-capable roles; no OS sandbox',
@@ -1534,13 +1575,15 @@ export const validateKit = async (root) => {
   const profilePath = safeJoin(root, `${KIT_ROOT}/project-profile.json`);
   const profile = await exists(profilePath) ? await readJson(profilePath) : {};
   const opencode = { enabled: Boolean(profile.opencode?.enabled), baseline: '2.4.1', activationManagedSeparately: true };
-  if (opencode.enabled) {
-    const expected = buildArtifacts(profile).artifacts.filter((item) => item.relativePath.startsWith(`${KIT_ROOT}/opencode/`));
+  const dsh = { enabled: Boolean(profile.dsh?.enabled), baseline: DSH_BASELINE, activationManagedSeparately: true };
+  if (opencode.enabled || dsh.enabled) {
+    const expected = buildArtifacts(profile).artifacts.filter((item) => (opencode.enabled && item.relativePath.startsWith(`${KIT_ROOT}/opencode/`))
+      || (dsh.enabled && item.relativePath.startsWith(`${KIT_ROOT}/dsh/`)));
     for (const item of expected) {
       if (!state.files.some((entry) => entry.path === item.relativePath)) invalid.push({ path: item.relativePath, status: 'untracked' });
     }
   }
-  return { valid: invalid.length === 0, projectSlug: state.projectSlug, files: results, invalid, adapters: { opencode } };
+  return { valid: invalid.length === 0, projectSlug: state.projectSlug, files: results, invalid, adapters: { opencode, dsh } };
 };
 
 const validateFactory = async () => {
@@ -1567,6 +1610,13 @@ const validateFactory = async () => {
     fail('Claude marketplace does not expose project-agent-factory');
   }
   const required = [
+    'dsh/package.json',
+    'dsh/index.mjs',
+    'dsh/cordis.patch.yml',
+    'scripts/dsh-plugin-init.mjs',
+    'scripts/dsh/runtime.mjs',
+    'scripts/dsh/render.mjs',
+    'scripts/dsh/bootstrap.mjs',
     'opencode/package.json',
     'opencode/index.mjs',
     'scripts/opencode-plugin-init.mjs',
@@ -1586,9 +1636,15 @@ const validateFactory = async () => {
   if (opencodeManifest.name !== 'project-agent-factory-opencode' || opencodeManifest.type !== 'module'
     || opencodeManifest.exports?.['.'] !== './index.mjs' || opencodePlugin.id !== 'project-agent-factory'
     || typeof opencodePlugin.setup !== 'function') fail('Invalid OpenCode V2 factory package');
+  const dshManifest = await readJson(path.join(FACTORY_ROOT, 'dsh/package.json'));
+  const dshPlugin = await import('../dsh/index.mjs');
+  if (dshManifest.name !== 'project-agent-factory-dsh' || dshManifest.engines?.dsh !== DSH_BASELINE
+    || dshManifest.dsh?.bundle?.patch !== './cordis.patch.yml' || dshPlugin.name !== 'project-agent-factory'
+    || typeof dshPlugin.apply !== 'function') fail('Invalid dsh factory package');
   return {
     valid: true,
-    manifests: { codex: codexManifest.name, claude: claudeManifest.name, opencode: opencodeManifest.name },
+    manifests: { codex: codexManifest.name, claude: claudeManifest.name, opencode: opencodeManifest.name, dsh: dshManifest.name },
+    dsh: { baseline: DSH_BASELINE, activation: 'explicit overlay or separately approved bundle installation' },
     opencode: { baseline: '2.4.1', activation: 'explicit bootstrap', version: 2 },
     schema: path.relative(FACTORY_ROOT, BLUEPRINT_SCHEMA),
   };

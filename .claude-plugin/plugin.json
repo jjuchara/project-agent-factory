@@ -3,7 +3,7 @@
   "name": "project-agent-factory",
   "displayName": "Project Agent Factory",
   "version": "0.1.0",
-  "description": "Creates autonomous Codex, Claude Code and opt-in OpenCode V2 project kits from an approved project profile and evidence set.",
+  "description": "Creates autonomous Codex, Claude Code, opt-in OpenCode V2 and DeepSeek Harness project kits from an approved project profile and evidence set.",
   "author": {
     "name": "Project Agent Factory contributors"
   },

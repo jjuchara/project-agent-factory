@@ -392,3 +392,18 @@ activation installs dependencies, models, browsers or MCP.
 project with a loopback server. It verifies factory/kit loading, agent discovery, help/status/learn
 registration and nested-directory behavior. It makes no model or MCP calls. Registration does not
 prove conversational behavior; live workflow and OpenCode MCP execution remain manual gates.
+
+## DeepSeek Harness (dsh)
+
+Baseline — `0.2.3-alpha.2`; для запуска нужен Node `^24.22.3 || >=26.13.1`.
+Сначала выполните `node scripts/dsh-plugin-init.mjs --check` из Factory checkout. После
+отдельного подтверждения `--write` создаст overlay и покажет аргументы `web --patch <path>`.
+Сам скрипт dsh не запускает и пользовательские profiles не меняет. Для generated kit явно
+выберите `dsh: { "enabled": true }` и после генерации используйте
+`node .projectAgents/activation/dsh/bootstrap.mjs --check`, затем отдельно разрешённый `--write`.
+
+Альтернатива — отдельно согласованная установка native bundle:
+`dsh plugin --profile <profile> add <absolute-path-to-factory/dsh>`, либо activation directory
+сгенерированного kit. Это linked checkout; родительские runtime-файлы должны оставаться рядом.
+Named delegation требует preset registry и independent spawn, доступных в Web composition.
+Полный контракт, отключение и пределы проверки: [dsh adapter](dsh.md).
