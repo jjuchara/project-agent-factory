@@ -67,6 +67,8 @@ source register. `generate` is a dry-run unless `--write` is present. Existing `
 
 ## Development
 
+The [HeLm 1.0 release acceptance contract](docs/helm-release-acceptance.md) defines the required qualification runs for the successor release.
+
 Canonical source repository: <https://github.com/jjuchara/project-agent-factory>.
 
 ```bash
