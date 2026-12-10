@@ -19,3 +19,29 @@ repository-local Codex assets, Claude marketplace and registration, and the
 optional OpenCode and DSH bridges. Account for kits with customized project-local
 registration or missing standard entry points. Exercise ownership conflicts in
 disposable copies before approving a live pilot.
+
+## PAF 0.1.0 baseline
+
+The legacy maintenance branch is `release/paf-legacy`. The annotated tag
+`paf-v0.1.0` resolves to `d33b1327f1b96fb70c213be35d97de94848c55bc`. Keep that
+tag immutable and retain it throughout the migration.
+
+Use a clean checkout of the tag from a repository that contains the refs.
+Set `repository` to the local Factory checkout until the refs are published.
+
+```bash
+git clone --single-branch --branch paf-v0.1.0 "$repository" paf-legacy
+cd paf-legacy
+git rev-parse HEAD
+npm ci
+npm test
+npm run validate
+npm run validate:claude
+```
+
+Use the official Codex plugin validator for the checked-out source. A clean
+local clone passed all 61 tests, the Factory and platform validators, and a
+read-only inspection of a disposable project. For host installation and
+recovery, follow the platform instructions in the tagged checkout using the
+same tag. Keep activation scoped and approved. Verify published-tag download
+and live installation during release acceptance.
