@@ -1,5 +1,7 @@
 # Architecture
 
+The successor [HeLm core and distribution contract](helm-core-contract.md) defines the boundaries for the new runtime.
+
 Project Agent Factory has three strict boundaries.
 
 ## Factory runtime
