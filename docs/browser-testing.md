@@ -10,6 +10,21 @@ kind:
   `<slug>-test-infra`, `<slug>-bdd-tests`, execution helpers and evidence schemas.
 - an empty explicit pack list generates no BDD capability; the mandatory base workflows remain.
 
+## Specification CLI
+
+Run either spelling from the analyst repository with Node.js alone.
+
+```sh
+node .projectAgents/testing/specification-cli.mjs inspect-bdd --input requirements.feature
+node .projectAgents/testing/specification-cli.mjs test specification inspect --input requirements.feature
+```
+
+Both return the same JSON and exit status. In a HeLm installation with
+`bddSpecification: true`, run `helm-project test specification inspect --input requirements.feature`.
+HeLm wraps the payload in `result`. Check `result.valid` for validation operations
+and `result.specReady` before handoff. Successful dispatch alone does not establish approval.
+See the [six specification routes](helm-command-catalog.md#deterministic-bdd-bindings).
+
 A previous blueprint that explicitly selected `browser-testing` remains compatible and expands to
 all three skills without duplicate core artifacts. A legacy blueprint without `capabilityPacks`
 requires an approved migration rather than kind-based defaults.

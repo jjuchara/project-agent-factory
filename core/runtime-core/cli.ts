@@ -7,6 +7,8 @@ import { projectWorktrees, resolveBinding } from './binding'
 import { createCatalog } from './catalog'
 import type { Authority } from './catalog'
 import { errorResponse, protocolVersion, sameScope, schemaVersion, validRequest } from './protocol'
+import { specificationOperations } from '../../services/test/catalog'
+import { matchSpecification } from '../../services/test/specification/index.mjs'
 import { previewArtifactStorage } from '../../services/artifacts/storage'
 import { discover } from '../../services/agents/discovery'
 import { draftSchema, exportContext, packageSchema, validateContext } from '../../services/context/package'
@@ -83,8 +85,10 @@ async function run(args: string[]) {
     }
   }
   if (activationProvider) value = { ...(value as object), scope: binding?.scope }
+  const specification = command[0] === 'test' ? matchSpecification(command) : undefined
+  const prepareBundle = specification?.id === 'test.bundle.prepare' && specification.args.includes('--write')
   const authority: Authority = { scope: binding?.scope,
-    allowedEffects: explicitApply || activationProvider ? ['read', 'write'] : ['read'], capabilities: [] }
+    allowedEffects: explicitApply || activationProvider || prepareBundle ? ['read', 'write'] : ['read'], capabilities: [] }
   const worktrees = () => projectWorktrees(process.cwd(), state)
   const fingerprint = (ref: string) => {
     if (!binding) return undefined
@@ -193,8 +197,12 @@ async function run(args: string[]) {
         return validateContext(packet, caller.scope, target.scope, Date.now(), fingerprint)
       },
     },
+    ...(binding?.project.services.includes('test') ? specificationOperations(binding.root,
+      directory => sameScope(binding?.scope, resolveBinding(directory, state)?.scope)) : []),
   ])
-  if (!headless && !explicitApply && !activationProvider) {
+  if (specification) {
+    value = { ...request(specification.id, authority.scope), input: { args: specification.args } }
+  } else if (!headless && !explicitApply && !activationProvider) {
     const operation = catalog.list(authority).find(({ route }) => route?.cli &&
       route.cli.length === command.length && route.cli.every((arg, index) => arg === command[index]))
     if (!operation) return errorResponse(value, 'unknown-operation')

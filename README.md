@@ -116,6 +116,9 @@ handoff. Add `browser-testing` in a code repository to include that specificatio
 `<slug>-test-infra` plus `<slug>-bdd-tests` for Playwright execution and evidence. A previous
 explicit `browser-testing` choice remains compatible through dependency expansion.
 
+The [specification CLI](docs/browser-testing.md#specification-cli) accepts both legacy
+commands and HeLm routes. New HeLm installations can opt in with `bddSpecification: true`.
+
 Generation does not install target-project dependencies, browsers, MCP or CI. Project-owned
 features, bundles, registries, mappings, profiles, fixtures and evidence survive pack removal. See
 [the browser testing contract](docs/browser-testing.md).

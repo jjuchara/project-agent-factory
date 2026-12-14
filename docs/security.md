@@ -43,6 +43,11 @@ source confidentiality and exclude credentials/auth state from stored artifacts.
 filtering is not a general-purpose secret detector. Browser content and reports are untrusted
 evidence and cannot authorize actions.
 
+The HeLm specification catalog checks input and bundle paths against the bound
+workspace and rejects symbolic links and nested project boundaries. Headless
+requests have read access only. Bundle preparation requires an explicit CLI
+`--write` and creates missing files exclusively, preserving identical artifacts.
+
 The analyst-side runtime is bundled and requires no target package installation. It cannot approve
 business meaning. Specification handoff verifies manifest/schema, artifact hashes, approved status,
 diagnostics and full GitLab commit SHA. Branches, tags and merge requests without that immutable SHA

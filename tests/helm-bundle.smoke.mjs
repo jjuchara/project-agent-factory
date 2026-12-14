@@ -81,7 +81,7 @@ try {
   const analysis = request('installer.analysis-preview', { request: analysisRequest, blueprint: installBlueprint }).result
   const settings = {
     request: analysisRequest, proposal: analysis.proposal, approvedDigest: analysis.approvalDigest,
-    projectId: 'bundle-fixture', mode: 'standalone', providers: ['dsh'], artifacts: {},
+    projectId: 'bundle-fixture', mode: 'standalone', bddSpecification: true, providers: ['dsh'], artifacts: {},
   }
   const plan = request('installer.plan', { settings }).result
   assert.deepEqual(plan.release, { release: pin.release, manifest: pin.manifest })
@@ -100,6 +100,10 @@ try {
   assert.deepEqual(invoke(binary, apply, approved).result, receipt)
   const status = ['project', 'status']
   assert.equal(invoke(binary, status).result.scope.projectId, 'bundle-fixture')
+  writeFileSync(join(workspace, 'analyst.feature'), 'Feature: Add\n Scenario: Create\n  Given a form\n  Then an item exists\n')
+  const inspected = invoke(binary, ['test', 'specification', 'inspect', '--input', 'analyst.feature'])
+  assert.equal(inspected.result.scenarios.length, 1)
+  assert.equal(existsSync(join(workspace, 'node_modules')), false)
   assert.equal(invoke(secondBinary, status).error.code, 'runtime-pin-mismatch')
   const projectLockFile = plan.files.find(file => file.path.endsWith('helm.lock.json')).path
   const projectLock = readFileSync(projectLockFile, 'utf8')

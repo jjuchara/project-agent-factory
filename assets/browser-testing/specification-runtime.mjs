@@ -9771,12 +9771,14 @@ var require_Reflect = __commonJS({
 });
 
 // scripts/testing/spec-cli.mjs
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// services/test/specification/index.mjs
 var import__2 = __toESM(require__(), 1);
 import { createHash as createHash3 } from "node:crypto";
-import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 // assets/browser-testing/specification-manifest.schema.json
 var specification_manifest_schema_default = {
@@ -10137,7 +10139,7 @@ var bdd_registry_schema_default = {
   $id: "https://project-agent-factory.local/schemas/bdd-registry.schema.json"
 };
 
-// scripts/testing/bdd.mjs
+// services/test/specification/bdd.mjs
 import { createHash } from "node:crypto";
 
 // node_modules/@cucumber/gherkin/dist/AstNode.js
@@ -19550,7 +19552,7 @@ var TestStepResultStatus2;
   TestStepResultStatus3["FAILED"] = "FAILED";
 })(TestStepResultStatus2 || (TestStepResultStatus2 = {}));
 
-// scripts/testing/bdd.mjs
+// services/test/specification/bdd.mjs
 var hash = (value) => createHash("sha256").update(value).digest("hex");
 var clean = (text) => text.replace(/\u00a0/g, " ").trim();
 var identity = (text) => clean(text).replace(/\s+/g, " ").toLowerCase();
@@ -19725,25 +19727,6 @@ function inspectSources(sources, previous = null) {
     }
   }
   return { schemaVersion: 1, scenarios: [...records.values()], issues, drafts };
-}
-function checkCoverage(registry, mapping, run = null) {
-  const results = registry.scenarios.map((scenario) => {
-    const entry = mapping.scenarios?.find((item) => item.id === scenario.id);
-    const signature = scenario.variants[0].signature;
-    const expected = scenario.variants[0].expectations;
-    const covered = expected.filter((item) => entry?.assertions?.some((assertion) => assertion.expectationId === item.id && assertion.file && assertion.symbol));
-    const complete = !scenario.conflict && entry?.approvedSignature === signature && expected.length > 0 && covered.length === expected.length;
-    const executions = run?.scenarios?.filter((item) => item.id === scenario.id && item.signature === signature) ?? [];
-    const projects = mapping.projects ?? [];
-    const fullScope = projects.length > 0 && projects.every((project) => {
-      const instances = executions.filter((item) => item.project === project);
-      return instances.length === scenario.expectedInstances && new Set(instances.map((item) => item.instance)).size === scenario.expectedInstances;
-    });
-    const execution = !complete || !executions.length ? "not-run" : !fullScope ? "blocked" : executions.every((item) => item.status === "passed") ? "passed" : executions.some((item) => item.status === "failed") ? "failed" : "blocked";
-    return { id: scenario.id, specification: scenario.conflict ? "conflict" : entry?.approvedSignature === signature ? "approved" : "needs-review", coverage: complete ? "complete" : "incomplete", expected: expected.length, covered: covered.length, execution };
-  });
-  const unresolved = (registry.issues ?? []).map(({ source, line, code }) => ({ source, line, code }));
-  return { schemaVersion: 1, unresolved, valid: unresolved.length === 0 && results.length > 0 && results.every((item) => item.coverage === "complete" && item.execution === "passed"), scenarios: results, note: "Assertion mappings and run evidence require review; metadata alone does not prove semantic correctness." };
 }
 
 // assets/browser-testing/bdd-conversion.schema.json
@@ -19946,7 +19929,7 @@ var bdd_conversion_schema_default = {
   additionalProperties: false
 };
 
-// scripts/testing/conversion.mjs
+// services/test/specification/conversion.mjs
 var import__ = __toESM(require__(), 1);
 import { createHash as createHash2 } from "node:crypto";
 var conversionHash = (value) => createHash2("sha256").update(JSON.stringify(value)).digest("hex");
@@ -20009,7 +19992,7 @@ function checkConversion(report, sources, previous = null, approval = null) {
   return { valid, status: !valid ? "blocked" : approved ? "ready-for-handoff" : "needs-approval", specReady: valid && approved, errors, questions: [], conversionHash: digest, scenarios: signatures, registry };
 }
 
-// scripts/testing/spec-cli.mjs
+// services/test/specification/index.mjs
 var sha256 = (content) => createHash3("sha256").update(content).digest("hex");
 var stableJson = (value) => `${JSON.stringify(value, null, 2)}
 `;
@@ -20050,7 +20033,8 @@ var compareFeatureRegistry = (features, registry) => {
   for (const id of actual.keys()) if (!expected.has(id)) errors.push(`Feature set has unregistered scenario: ${id}`);
   return errors;
 };
-var prepareSpecificationBundle = async ({ metadata, registry, features, diagnostics, outputRoot, conversion = null, conversionApproval = null, conversionSources = [] }) => {
+var prepareSpecificationBundle = async ({ metadata, registry, features, diagnostics, outputRoot, checkPath = (_target) => {
+}, conversion = null, conversionApproval = null, conversionSources = [] }) => {
   const bundleRoot = path.resolve(outputRoot);
   const registryCheck = validateSpecificationData("bdd-registry", registry);
   if (!registryCheck.valid) throw new Error(`Invalid registry: ${JSON.stringify(registryCheck.errors)}`);
@@ -20105,25 +20089,31 @@ var prepareSpecificationBundle = async ({ metadata, registry, features, diagnost
   const check = validateSpecificationData("specification-manifest", manifest);
   if (!check.valid) throw new Error(`Invalid specification manifest: ${JSON.stringify(check.errors)}`);
   const pending = [...files, { path: "manifest.json", content: stableJson(manifest) }];
+  const missing = [];
   for (const file of pending) {
     const target = path.resolve(bundleRoot, file.path);
     if (path.relative(bundleRoot, target).startsWith("..")) throw new Error(`Unsafe bundle path: ${file.path}`);
+    checkPath(target);
     try {
       const current = await readFile(target, "utf8");
       if (current !== file.content) throw new Error(`Refusing to overwrite project-owned bundle artifact: ${file.path}`);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
+      missing.push(file);
     }
   }
-  for (const file of pending) {
+  for (const file of missing) {
     const target = path.resolve(bundleRoot, file.path);
     await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, file.content, "utf8");
+    checkPath(target);
+    await writeFile(target, file.content, { flag: "wx" });
   }
   return manifest;
 };
-var validateSpecificationBundle = async (root) => {
+var validateSpecificationBundle = async (root, checkPath = (_target) => {
+}) => {
   const bundleRoot = path.resolve(root);
+  checkPath(path.join(bundleRoot, "manifest.json"));
   const manifest = JSON.parse(await readFile(path.join(bundleRoot, "manifest.json"), "utf8"));
   const check = validateSpecificationData("specification-manifest", manifest);
   const errors = check.errors.map((error) => `${error.instancePath || "/"} ${error.message}`);
@@ -20135,6 +20125,7 @@ var validateSpecificationBundle = async (root) => {
     if (path.relative(bundleRoot, target).startsWith("..")) errors.push(`Unsafe artifact path: ${artifact.path}`);
     else {
       try {
+        checkPath(target);
         const content = await readFile(target);
         if (sha256(content) !== artifact.sha256) errors.push(`Hash mismatch: ${artifact.path}`);
         else if (artifact.kind === "feature") featureSources.push({ path: artifact.path, content: content.toString("utf8") });
@@ -20178,16 +20169,22 @@ var parseArgs = (argv) => {
   }
   return { command, options };
 };
-async function main(argv = process.argv.slice(2)) {
-  const { command, options } = parseArgs(argv);
-  const json = async (file) => JSON.parse(await readFile(file, "utf8"));
+async function runSpecification(command, args, checkPath = (_target) => {
+}) {
+  const { options } = parseArgs([command, ...args]);
+  for (const [key, value] of Object.entries(options)) {
+    if (key !== "type" && key !== "write") {
+      for (const file of [value].flat()) checkPath(path.resolve(file));
+    }
+  }
+  const json = async (file) => JSON.parse(await readFile(path.resolve(file), "utf8"));
   let result;
   if (command === "check-bdd") {
     if (!options.conversion || !options.input.length) throw new Error("check-bdd requires --conversion and original --input paths; an AI workflow produces the conversion report first");
-    result = checkConversion(await json(options.conversion), await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(file, "utf8") }))), options.previous ? await json(options.previous) : null, options.approval ? await json(options.approval) : null);
+    result = checkConversion(await json(options.conversion), await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(path.resolve(file), "utf8") }))), options.previous ? await json(options.previous) : null, options.approval ? await json(options.approval) : null);
   } else if (command === "inspect-bdd") {
     if (!options.input.length) throw new Error("Provide at least one --input");
-    const sources = await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(file, "utf8") })));
+    const sources = await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(path.resolve(file), "utf8") })));
     result = inspectSources(sources, options.previous ? await json(options.previous) : null);
   } else if (command === "validate-data") {
     if (options.input.length !== 1) throw new Error("Provide one --input");
@@ -20197,21 +20194,65 @@ async function main(argv = process.argv.slice(2)) {
     result = validateGitLabReference(await json(options.input[0]));
   } else if (command === "validate-bundle") {
     if (!options.bundle) throw new Error("Provide --bundle");
-    result = await validateSpecificationBundle(path.resolve(options.bundle));
+    result = await validateSpecificationBundle(path.resolve(options.bundle), checkPath);
   } else if (command === "prepare-bundle") {
     if (!options.write || !options.metadata || !options.registry || !options.diagnostics || !options.feature.length || !options.output) throw new Error("prepare-bundle requires --metadata, --registry, --diagnostics, --feature, --output and explicit --write");
     result = await prepareSpecificationBundle({
       metadata: await json(options.metadata),
       registry: await json(options.registry),
       diagnostics: await json(options.diagnostics),
-      features: await Promise.all(options.feature.map(async (file) => ({ path: `features/${path.basename(file)}`, content: await readFile(file, "utf8") }))),
+      features: await Promise.all(options.feature.map(async (file) => ({ path: `features/${path.basename(file)}`, content: await readFile(path.resolve(file), "utf8") }))),
       outputRoot: path.resolve(options.output),
+      checkPath,
       conversion: options.conversion ? await json(options.conversion) : null,
       conversionApproval: options.approval ? await json(options.approval) : null,
-      conversionSources: await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(file, "utf8") })))
+      conversionSources: await Promise.all(options.input.map(async (file) => ({ path: file, text: await readFile(path.resolve(file), "utf8") })))
     });
   } else throw new Error("Usage: specification CLI <check-bdd|inspect-bdd|validate-data|validate-gitlab-ref|prepare-bundle|validate-bundle>");
-  process.stdout.write(stableJson(result));
+  return result;
+}
+var specificationRoutes = [
+  ["check-bdd", "test.specification.check"],
+  ["inspect-bdd", "test.specification.inspect"],
+  ["validate-data", "test.data.validate"],
+  ["validate-gitlab-ref", "test.bundle.validate-source"],
+  ["prepare-bundle", "test.bundle.prepare"],
+  ["validate-bundle", "test.bundle.validate"]
+].map(([legacy, id]) => ({ legacy, id, cli: id.split(".") }));
+function matchSpecification(argv) {
+  for (const route of specificationRoutes) {
+    if (argv[0] === route.legacy) return { ...route, args: argv.slice(1) };
+    if (route.cli.every((word, i) => argv[i] === word)) return { ...route, args: argv.slice(route.cli.length) };
+  }
+}
+
+// scripts/testing/bdd.mjs
+function checkCoverage(registry, mapping, run = null) {
+  const results = registry.scenarios.map((scenario) => {
+    const entry = mapping.scenarios?.find((item) => item.id === scenario.id);
+    const signature = scenario.variants[0].signature;
+    const expected = scenario.variants[0].expectations;
+    const covered = expected.filter((item) => entry?.assertions?.some((assertion) => assertion.expectationId === item.id && assertion.file && assertion.symbol));
+    const complete = !scenario.conflict && entry?.approvedSignature === signature && expected.length > 0 && covered.length === expected.length;
+    const executions = run?.scenarios?.filter((item) => item.id === scenario.id && item.signature === signature) ?? [];
+    const projects = mapping.projects ?? [];
+    const fullScope = projects.length > 0 && projects.every((project) => {
+      const instances = executions.filter((item) => item.project === project);
+      return instances.length === scenario.expectedInstances && new Set(instances.map((item) => item.instance)).size === scenario.expectedInstances;
+    });
+    const execution = !complete || !executions.length ? "not-run" : !fullScope ? "blocked" : executions.every((item) => item.status === "passed") ? "passed" : executions.some((item) => item.status === "failed") ? "failed" : "blocked";
+    return { id: scenario.id, specification: scenario.conflict ? "conflict" : entry?.approvedSignature === signature ? "approved" : "needs-review", coverage: complete ? "complete" : "incomplete", expected: expected.length, covered: covered.length, execution };
+  });
+  const unresolved = (registry.issues ?? []).map(({ source, line, code }) => ({ source, line, code }));
+  return { schemaVersion: 1, unresolved, valid: unresolved.length === 0 && results.length > 0 && results.every((item) => item.coverage === "complete" && item.execution === "passed"), scenarios: results, note: "Assertion mappings and run evidence require review; metadata alone does not prove semantic correctness." };
+}
+
+// scripts/testing/spec-cli.mjs
+async function main(argv = process.argv.slice(2)) {
+  const match = matchSpecification(argv);
+  if (!match) throw new Error("Unknown specification command");
+  const result = await runSpecification(match.legacy, match.args);
+  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   if (result.valid === false) process.exitCode = 1;
   return result;
 }
@@ -20227,7 +20268,10 @@ export {
   checkCoverage,
   inspectSources,
   main,
+  matchSpecification,
   prepareSpecificationBundle,
+  runSpecification,
+  specificationRoutes,
   validateGitLabReference,
   validateSpecificationBundle,
   validateSpecificationData

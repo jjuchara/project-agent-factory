@@ -20,6 +20,7 @@ With that approval, send `installer.preview` with these input fields:
 | --- | --- |
 | `request`, `proposal`, `approvedDigest` | Exact analysis inputs, proposal and approved digest |
 | `projectId` | Stable ID allocated by the installer for the new project |
+| `bddSpecification` | Optional boolean. Set to `true` to include the `test` service for specification operations in the approved installation plan. Defaults to off. |
 | `mode`, `jobLimit` | `standalone` or `orchestration`. Orchestration requires a positive integer job limit |
 | `providers` | Selected native providers from Codex, Claude, OpenCode and DSH, using lower-case IDs |
 | `artifacts` | Optional `externalRoot` and `section`, or an empty object for local defaults |

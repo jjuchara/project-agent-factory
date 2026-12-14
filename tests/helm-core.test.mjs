@@ -279,3 +279,49 @@ test('external artifacts retry safely and reject collisions, root replacement an
     assert.throws(() => publishArtifact(binding, 'jobs', 'job:1', bytes), /collision/)
   }
 })
+
+test('BDD catalog dispatch is opt-in, workspace scoped and write gated', () => {
+  const root = mkdtempSync(join(temporary, 'spec-'))
+  const state = mkdtempSync(join(temporary, 'state-'))
+  writeProject(root, 'analyst')
+  const { key, record } = describeBinding(root)
+  writeFileSync(join(state, key + '.json'), JSON.stringify(record))
+  const call = (args, input) => {
+    const proc = spawnSync(process.execPath, [cli, ...args], {
+      cwd: root, env: { ...process.env, HELM_BINDINGS_DIR: state }, input: JSON.stringify(input), encoding: 'utf8',
+    })
+    assert.ok(proc.stdout, proc.stderr)
+    return JSON.parse(proc.stdout)
+  }
+  const inspect = ['test', 'specification', 'inspect', '--input']
+  assert.equal(call([...inspect, 'ready.feature']).error.code, 'unknown-operation')
+  const marker = join(root, bindingFile)
+  writeFileSync(marker, JSON.stringify({ ...JSON.parse(readFileSync(marker)), services: ['test'] }))
+  const scope = resolveBinding(root, state).scope
+  const file = 'ready.feature'
+  writeFileSync(join(root, file), 'Feature: Add\n Scenario: Create\n  Given a form\n  Then an item exists\n')
+  const registry = call([...inspect, file]).result
+  assert.equal(registry.scenarios.length, 1)
+  assert.deepEqual(call(['request'], { ...request, scope, operation: 'test.specification.inspect',
+    input: { args: ['--input', file] } }).result, registry)
+  assert.equal(call([...inspect, '../fixture.ts']).error.code, 'operation-failed')
+  symlinkSync(temporary, join(root, 'link'), 'junction')
+  assert.equal(call([...inspect, 'link/fixture.ts']).error.code, 'operation-failed')
+  const metadata = {
+    gitlab: { projectPath: 'demo/spec', commitSha: 'a'.repeat(40), bundlePath: 'bundle' },
+    approval: { status: 'approved', owner: 'Analyst', approvedAt: '2026-11-07T10:00:00Z' },
+    sources: [{ path: file, sha256: 'a'.repeat(64) }],
+  }
+  for (const [name, data] of Object.entries({ registry, metadata, diagnostics: {} })) {
+    writeFileSync(join(root, name), JSON.stringify(data))
+  }
+  const args = ['--registry', 'registry', '--metadata', 'metadata', '--diagnostics', 'diagnostics',
+    '--feature', file, '--output', 'bundle']
+  const prepare = ['test', 'bundle', 'prepare', ...args]
+  assert.equal(call(prepare).error.code, 'effect-denied')
+  assert.equal(call(['request'], { ...request, scope, operation: 'test.bundle.prepare',
+    input: { args: [...args, '--write'] } }).error.code, 'effect-denied')
+  assert.equal(existsSync(join(root, 'bundle')), false)
+  assert.equal(call([...prepare, '--write']).result.specReady, true)
+  assert.equal(call(['test', 'bundle', 'validate', '--bundle', 'bundle']).result.valid, true)
+})

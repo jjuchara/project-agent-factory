@@ -89,3 +89,46 @@ test('автономный analyst kit выполняет check-bdd без node_
   await writeFile(path.join(root, 'requirements.md'), 'changed');
   const stale = run('--approval', 'approval.json'); assert.equal(stale.status, 1); assert.equal(JSON.parse(stale.stdout).status, 'blocked');
 });
+
+test('autonomous analyst CLI shares all six HeLm routes with legacy commands', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'paf-spec-routes-'));
+  const cli = path.join(root, 'specification-cli.mjs');
+  await writeFile(cli, await readFile(new URL('../assets/browser-testing/specification-runtime.mjs', import.meta.url)));
+  const { report, sources } = fixture();
+  const save = (name, data) => writeFile(path.join(root, name), JSON.stringify(data));
+  const compare = (legacy, route, args, status = 0) => {
+    const invoke = (...words) => spawnSync(process.execPath, [cli, ...words, ...args], { cwd: root, encoding: 'utf8' });
+    const old = invoke(legacy);
+    const next = invoke('test', ...route.split(' '));
+    assert.equal(old.status, status, old.stderr);
+    assert.equal(next.status, status, next.stderr);
+    assert.equal(next.stdout, old.stdout);
+    return JSON.parse(next.stdout);
+  };
+  await writeFile(path.join(root, 'requirements.md'), sources[0].text);
+  await writeFile(path.join(root, 'ready.feature'), feature);
+  await save('conversion.json', report);
+  const check = ['--input', 'requirements.md', '--conversion', 'conversion.json'];
+  const initial = compare('check-bdd', 'specification check', check);
+  assert.equal(initial.specReady, false);
+  const approval = approveConversion(initial);
+  await save('approval.json', approval);
+  check.push('--approval', 'approval.json');
+  assert.equal(compare('check-bdd', 'specification check', check).specReady, true);
+  const inspected = compare('inspect-bdd', 'specification inspect', ['--input', 'ready.feature']);
+  assert.equal(inspected.scenarios[0].id, initial.scenarios[0].id);
+  await save('registry.json', initial.registry);
+  assert.ok(compare('validate-data', 'data validate', ['--type', 'bdd-registry', '--input', 'registry.json']).valid);
+  const gitlab = { projectPath: 'demo/spec', commitSha: 'b'.repeat(40), bundlePath: 'bundle' };
+  await save('reference.json', gitlab);
+  assert.ok(compare('validate-gitlab-ref', 'bundle validate-source', ['--input', 'reference.json']).valid);
+  const { owner, approvedAt, status } = approval;
+  await save('metadata.json', { gitlab, approval: { owner, approvedAt, status }, sources: report.sources });
+  await save('diagnostics.json', {});
+  const manifest = compare('prepare-bundle', 'bundle prepare', [...check, '--write', '--metadata', 'metadata.json',
+    '--diagnostics', 'diagnostics.json', '--registry', 'registry.json', '--feature', 'ready.feature', '--output', 'bundle']);
+  assert.equal(manifest.specReady, true);
+  assert.ok(compare('validate-bundle', 'bundle validate', ['--bundle', 'bundle']).valid);
+  await save('approval.json', { ...approval, conversionHash: '0'.repeat(64) });
+  assert.equal(compare('check-bdd', 'specification check', check, 1).specReady, false);
+});

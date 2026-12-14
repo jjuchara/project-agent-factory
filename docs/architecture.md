@@ -82,6 +82,11 @@ expands dependencies deterministically and rejects cycles. `bdd-specification` i
 `browser-testing` depends on it and adds execution. A legacy explicit `browser-testing` selection
 therefore produces the complete set without duplicate files or workflows.
 
+The deterministic importer, conversion and approval checks, bundle validation and
+route table live in `services/test/specification`. The HeLm catalog and the bundled
+analyst CLI share these modules. The compatibility exports under `scripts/testing`
+keep existing consumers working. Semantic review and questions remain in the workflow.
+
 The specification layer contains `<slug>-bdd-spec`, a committed bundled parser/validator,
 registry/manifest schemas and references under `.projectAgents/testing`. It needs Node.js only in
 the target repository. The bundle contains MIT-licensed Cucumber and Ajv components with generated
