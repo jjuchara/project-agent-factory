@@ -75,3 +75,56 @@ scoped operation and ensure one active provider registration per route. Preserve
 legacy registrations when required by an active session. Consider removing
 aliases in 2.0 after verifying consumer migration and announcing the change.
 The legacy PAF tag remains available independently.
+
+## Stage 1 CLI routes
+
+| Operation ID | `helm-project` route | Native descriptor | Scope |
+| --- | --- | --- | --- |
+| `core.help` | `help` | `helm_help` | Global |
+| `project.status` | `project status` | `helm_project_status` | Bound project and workspace |
+
+The runtime catalogue supplies both route sets. Help lists commands available
+from the current cwd and caller's authority. `request` reads a v1 JSON
+envelope from stdin. Provider registration and the other routes listed above
+are part of later stages. See [the core contract](helm-core-contract.md).
+
+## Stage 2 context and discovery routes
+
+| Operation ID | Route | Native descriptor |
+| --- | --- | --- |
+| `agents.discover` | `helm-project agents discover` or JSON request | `helm_agents_discover` |
+| `context.export` | JSON request | `helm_context_export` |
+| `context.validate` | JSON request | `helm_context_validate` |
+
+The CLI exposes project-scoped read operations. The managed host owns live
+registration and delivery. See the [Discovery and Context contract](helm-context.md).
+
+## Stage 3 managed job routes
+
+A trusted managing host may expose the project-scoped `jobs.submit`,
+`jobs.status`, `jobs.cancel` and `jobs.recover` native operations. Their
+descriptors use the `helm_jobs_` prefix. Job submission needs spawn and
+delivery authority plus access to the selected profile. The project CLI
+continues to expose read-only operations. Provider and profile availability
+are described in the [managed execution contract](helm-execution.md).
+
+## Stage 4 installer preview routes
+
+| Operation ID | Route | Native descriptor |
+| --- | --- | --- |
+| `installer.preflight` | `helm-project project install preflight` or JSON request | `helm_installer_preflight` |
+| `installer.analysis-preview` | JSON request | `helm_installer_analysis_preview` |
+| `installer.preview` | JSON request | `helm_installer_preview` |
+| `installer.plan` | JSON request | `helm_installer_plan` |
+| `installer.apply` | Explicit local `helm-project project install apply` with approved input on stdin | Local CLI only |
+
+The installer runs from the target directory and supports a project without
+a binding. The [installer contract](helm-installer.md) specifies their
+inputs and the separate approval boundary for file writes and activation.
+
+| Operation ID | Route | Native descriptor |
+| --- | --- | --- |
+| `installer.activation-plan-<provider>` | `helm-project project install activation-plan <provider>` or project-scoped JSON request | `helm_installer_activation_plan_<provider>` |
+| `installer.activate-<provider>` | Explicit local `helm-project project install activate <provider>` with approved digest on stdin | Local CLI only |
+
+Provider IDs are `codex`, `claude`, `opencode` and `dsh`.

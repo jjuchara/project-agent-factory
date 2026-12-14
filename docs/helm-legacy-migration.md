@@ -20,6 +20,10 @@ optional OpenCode and DSH bridges. Account for kits with customized project-loca
 registration or missing standard entry points. Exercise ownership conflicts in
 disposable copies before approving a live pilot.
 
+Qualify the Claude-specific migration steps under the HeLm documentation
+track, using local fixtures where applicable. See the [release acceptance
+contract](helm-release-acceptance.md).
+
 ## PAF 0.1.0 baseline
 
 The legacy maintenance branch is `release/paf-legacy`. The annotated tag

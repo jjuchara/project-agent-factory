@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { access, readFile, readdir, realpath, mkdir, writeFile, rename } from 'node:fs/promises';
+import { access, lstat, readFile, readdir, realpath, mkdir, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 
 export const VERSIONS = Object.freeze({ '@playwright/test': '1.64.1', 'playwright-bdd': '9.2.1', '@cucumber/gherkin': '42.0.1', '@cucumber/messages': '32.0.0', 'ajv': '8.20.0' });
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 export async function readOptional(file) { try { return await readFile(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } }
 export async function within(root, relative) {
-  if (!relative || path.isAbsolute(relative) || relative.includes('\\') || relative.split('/').includes('..')) throw new Error(`Unsafe project path: ${relative}`);
+  if (!relative || path.win32.parse(relative).root || relative.includes('\\') || relative.split('/').includes('..')) throw new Error(`Unsafe project path: ${relative}`);
   const base = await realpath(root);
   const target = path.resolve(base, relative);
   let parent = target;
@@ -17,6 +17,10 @@ export async function within(root, relative) {
       break;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      const entry = await lstat(parent).catch((failure) => {
+        if (failure.code !== 'ENOENT') throw failure;
+      });
+      if (entry?.isSymbolicLink()) throw new Error(`Symlink target is missing: ${relative}`);
       parent = path.dirname(parent);
     }
   }

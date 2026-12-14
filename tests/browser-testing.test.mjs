@@ -107,9 +107,14 @@ test('existing Playwright config, fixtures, scripts and workspace cannot be over
 });
 test('rejects symlink escapes, traversal and tampered plan paths', async () => {
   const root = await temp(); const outside = await temp();
-  await symlink(outside, path.join(root, 'tests'));
+  await symlink(outside, path.join(root, 'tests'), process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(planInfrastructure(root), /Symlink escapes/);
-  await assert.rejects(within(root, '../outside'), /Unsafe/);
+  for (const relative of ['../outside', '/outside', 'C:/outside', 'C:outside', 'tests\\outside']) {
+    await assert.rejects(within(root, relative), /Unsafe/);
+  }
+  const missing = path.join(outside, 'missing');
+  await symlink(missing, path.join(root, 'dangling'), process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(within(root, 'dangling/feature'), /Symlink target is missing/);
   const safe = await temp(); const plan = await planInfrastructure(safe);
   plan.changes.push({ path: 'arbitrary-file', beforeHash: null, content: 'no' });
   await assert.rejects(applyInfrastructure(safe, plan), /Invalid plan/);

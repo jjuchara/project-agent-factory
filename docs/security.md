@@ -57,6 +57,7 @@ only fixed scaffold paths, checks root/symlink boundaries and all previous hashe
 and runs no install or shell command. Atomicity is per file; partial filesystem failures require
 inspection. Dependency installation, browser downloads, MCP settings, auth/data mutations and CI
 remain explicit target-project operations. Existing configs and settings must be preserved.
+The scaffold path check rejects drive-qualified paths and dangling links.
 
 Application defects must remain visible failures. Neither upstream healing nor missing-step
 configuration may silently skip acceptance criteria or weaken assertions. Coverage metadata requires
@@ -102,3 +103,33 @@ repositories/kits and symlink escapes. Activation only creates a separately revi
 overlay; modified overlays and user symlink paths conflict. Profile bundle installation, hook
 trust, MCP and credentials remain separate approvals. Managed removal preserves project-owned
 activation and knowledge; the bridge is inert on reload. See [dsh lifecycle](dsh.md).
+
+## HeLm runtime authority
+
+The v1 envelope carries the requested scope and input. A trusted host derives
+authority from the effective cwd and local binding. The catalogue checks scope,
+effects and capabilities before dispatch. The adapter checks the target
+session and activation against its own current view. CLI requests have
+read-only authority. Keep local binding records, offline bundles, and launcher
+paths under user or installer control. A verified digest authenticates bytes
+relative to the trusted lock. Installer approval and provider permissions
+apply independently.
+
+## HeLm job authority
+
+The managing host owns the approved execution profiles, workspace resolution,
+parent job identity and journal. Requests carry task data and may select only
+profiles the host authorizes for the caller. Process configuration stays with
+the route. The controlling process adapter uses fixed argv, no shell and an
+explicit environment. Provider routes must enforce tool policy and workspace
+access at the native boundary. Operating-system confinement is a separate
+property of the route. See [managed execution](helm-execution.md).
+
+## HeLm installer authority
+
+An approved blueprint authorizes the input to the installer plan. The
+explicit local apply command requires approval of the exact file plan
+digest. The journal binds recovery to the same plan and destination.
+Publication adds files without replacing existing destinations. The
+ordinary JSON request entry point remains read-only. Provider registration,
+hook trust and native activation require separate approval.

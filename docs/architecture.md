@@ -158,3 +158,18 @@ allow masks and a monotonic guard. Delegation requires the preset registry and i
 Activation seeds and explicit overlay/bootstrap are separate from managed runtime and generation.
 No user profile, dependencies or integrations are changed by generation. See [dsh](dsh.md)
 for exact permissions, baseline, lifecycle and the limits of native smoke evidence.
+
+## HeLm stage 1
+
+The successor runtime is organized under `core/runtime-core`,
+`core/platform-adapter-core` and `core/launcher`. It provides an independent
+operation protocol, workspace binding and offline runtime bundle. Legacy PAF
+commands continue to use their existing entry points. The implementation and
+test entry points are documented in the [HeLm core contract](helm-core-contract.md).
+
+## HeLm managed execution
+
+The execution service owns profile validation, scheduling and the job journal.
+Platform adapters own native session creation and termination evidence. The
+process adapter receives explicit launch configuration from its managing host.
+See [managed execution](helm-execution.md) for the bridge and recovery contract.

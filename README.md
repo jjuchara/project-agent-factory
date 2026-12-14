@@ -69,6 +69,15 @@ source register. `generate` is a dry-run unless `--write` is present. Existing `
 
 The [HeLm 1.0 release acceptance contract](docs/helm-release-acceptance.md) defines the required qualification runs for the successor release.
 
+The HeLm stage 1 core provides the scoped JSON CLI and a standalone bundle
+builder. See the [core contract and build instructions](docs/helm-core-contract.md). The [installer contract](docs/helm-installer.md)
+describes preflight, blueprint approval and resumable application of rendered files.
+Run the bundle smoke with `npm run test:helm:bundle` on a build host with Go.
+The [Discovery and Context contract](docs/helm-context.md) covers the scoped
+export API, session discovery and managed transport verification.
+The [managed execution contract](docs/helm-execution.md) covers the host API
+for scoped jobs, queueing and recovery.
+
 Canonical source repository: <https://github.com/jjuchara/project-agent-factory>.
 
 ```bash

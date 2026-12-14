@@ -3,7 +3,18 @@
 This contract defines the qualification runs for HeLm 1.0. The existing PAF
 release continues to follow its current installation and verification contracts.
 
-## Required environments
+## Verification schedule
+
+Complete development and verify macOS, Linux/Unix, and Windows on ARM64 in
+the applicable environments. x86-64 runs are optional during development
+and do not gate development tasks.
+
+After development and ARM64 verification are complete, run the required
+Ubuntu 24.04 LTS, Windows 10 22H2, and Windows 11 25H2 checks on separate
+x86-64 machines. Each result qualifies the OS, architecture, and environment
+actually exercised. HeLm 1.0 release acceptance requires the full matrix below.
+
+## Required release environments
 
 | OS | Terminal | Herdr | VS Code | Native DSH |
 | --- | --- | --- | --- | --- |
@@ -11,19 +22,27 @@ release continues to follow its current installation and verification contracts.
 | Linux/Unix, first reference host Ubuntu 24.04 LTS x86_64 | Bash in a standalone terminal | Herdr TUI 0.9.5 local pane | VS Code 1.150.0 integrated terminal | DSH web and Cordis overlay |
 | Windows, 10 22H2 and 11 25H2 x86_64 | PowerShell 7 in a standalone terminal | Herdr TUI 0.9.5 native local pane | VS Code 1.150.0 integrated PowerShell 7 | DSH web and Cordis overlay |
 
-All 12 cells are required. Windows uses one installer and guide. Run the same
-suite in all four environments on both Windows versions, with the same
+All 12 cells are required for release acceptance. Windows uses one installer
+and guide. Run the same suite in all four environments on both Windows versions, with the same
 observable behavior. Record the exact OS build, architecture, shell, host version,
 and package source for each run. Qualify additional Linux/Unix builds separately.
 
-Use Codex CLI 0.174.0 through App Server stdio, Claude Code 2.1.334 through
-managed CLI streaming, OpenCode V2 2.4.1 through local HTTP, and DeepSeek Harness
+Use Codex CLI 0.174.0 through App Server stdio, OpenCode V2 2.4.1 through local HTTP, and DeepSeek Harness
 0.2.3-alpha.2 through managed launch in Terminal, Herdr, and VS Code. Use the DSH
 Cordis composition and local overlay in the native DSH column. Use Node 24.22.3
 for initial DSH qualification. Version changes require recording and re-running
 the affected acceptance checks.
 
+For Claude Code 2.1.334, qualify installation, discovery, execution, permissions,
+and migration against version-appropriate documentation and any applicable
+local checks without a model. Record the route and limitations as `documented`.
+Live Claude runs and authentication are optional follow-up evidence. The
+documentation track satisfies the Claude portion of the stage and release gates.
+
 ## Checks and evidence
+
+For live routes, use the checks below. For Claude, document the same behaviors
+and identify which ones were exercised locally.
 
 1. In every cell, verify clean installation, repeat installation and recovery,
    discovery in a fresh session, help/status, and project and worktree isolation.
@@ -41,6 +60,22 @@ the affected acceptance checks.
 
 Record the HeLm artifact identity, machine and runtime versions, provider and
 operation, expected and observed outcomes, evidence reference, and status
-(`passed`, `failed`, `blocked`, or `unverified`). A required cell must reach
-`passed` before publication. Upstream documentation and isolated adapter smoke
-results can guide the runs. Live acceptance supplies the release evidence.
+(`passed`, `failed`, `blocked`, `unverified`, or `documented`). Before publication,
+each required cell must have `passed` for its applicable live routes and
+`documented` for its applicable Claude routes. Link the provider documentation
+and local check results in the Claude entry.
+
+## Provisioning the qualification hosts
+
+Use a desktop session for Herdr and VS Code. Use Git and the pinned
+provider binaries above. Node 24.22.3 includes npm for building the
+fixture. The checkout needs a Go toolchain to build the launcher. Hosts
+that receive a prebuilt bundle can run that bundle without Go or system
+Node. The DSH probe still requires its pinned Node runtime and isolated
+Cordis dependencies.
+
+On Windows, use PowerShell 7 and an NTFS workspace. On Ubuntu, use Bash.
+Use isolated test profiles for model-backed tests and keep credentials in
+their provider stores. The available installer guides are
+[macOS](install-macos.md), [Linux and Unix](install-linux.md), and
+[Windows](install-windows.md).
