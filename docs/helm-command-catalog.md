@@ -120,6 +120,7 @@ are described in the [managed execution contract](helm-execution.md).
 
 | Operation ID | Route | Native descriptor |
 | --- | --- | --- |
+| `installer.migration-plan` | `helm-project project migrate plan` or global JSON request with empty input | `helm_installer_migration_plan` |
 | `installer.preflight` | `helm-project project install preflight` or JSON request | `helm_installer_preflight` |
 | `installer.analysis-preview` | JSON request | `helm_installer_analysis_preview` |
 | `installer.preview` | JSON request | `helm_installer_preview` |

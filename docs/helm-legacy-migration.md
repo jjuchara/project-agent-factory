@@ -24,6 +24,47 @@ Qualify the Claude-specific migration steps under the HeLm documentation
 track, using local fixtures where applicable. See the [release acceptance
 contract](helm-release-acceptance.md).
 
+## Preview a migration
+
+Run `helm-project project migrate plan` from a legacy worktree root or the
+standalone project root. The equivalent global v1 request uses
+`installer.migration-plan` with `input: {}`. Use the verified intended
+target bundle to include its pin. The operation reads all worktrees of the
+same Git common directory, including detached checkouts. No registration,
+backup, approval, migration or removal is performed.
+
+Review `worktrees` and the top-level conflicts before approving a
+`planDigest`. The digest covers the serialized plan, including workspace
+paths, HEADs, inventories and target runtime. Keep it local. A different
+digest requires review. A blocked plan needs resolution. An
+`awaiting-approval` plan still requires independent checks of the Factory
+installation, provider caches, active registrations, permissions and sessions.
+
+- The baseline uses generation state v1 and profile v1 or v2. Compare recorded
+  and actual SHA-256 digests and review managed file changes, missing files,
+  mismatched slugs, unsafe paths and target collisions. Files inside the kit
+  outside the generation inventory default to byte preservation. Preserve
+  modified seeds and historical evidence. Review only the marked AGENTS.md
+  block, whose digest is separate from the file digest.
+- Review the proposed destination, manifests, command aliases, BDD routes,
+  registration paths and local settings. Shared skill paths need a single
+  cutover. Registration evidence records presence and digests. Live status
+  remains unverified. Check custom registrations and external references
+  separately. Text files expose up to 128 byte offsets of the literal
+  legacy folder name and a flag for common URL schemes. No link is opened.
+- Recheck the approved snapshot under an exclusive lock before any write.
+  Back up files, modes, registrations, settings and the runtime binding.
+  Journal each change. Keep branding, runtime activation and schema changes
+  separate. Test the new registration in isolation before switching routes.
+  Roll back only owned changes and verify restored access, hashes and links.
+  Retire legacy registrations under separate approval after a fresh session
+  verifies memory and workflows and the old jobs and sessions finish.
+
+The scanner rejects symlinks and special files. A missing or unsafe inventory,
+an inaccessible worktree, a file over 64 MiB or a kit exceeding the traversal
+limits (20,000 paths and 64 path components) blocks approval. The report
+contains local paths and digests. Do not publish it as a public artifact.
+
 ## PAF 0.1.0 baseline
 
 The legacy maintenance branch is `release/paf-legacy`. The annotated tag

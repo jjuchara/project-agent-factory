@@ -4,6 +4,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { generateKit } from '../scripts/project-agents.mjs'
 
 const temporary = mkdtempSync(join(tmpdir(), 'helm-bundle-test-'))
 try {
@@ -42,7 +43,7 @@ try {
   const run = () => spawnSync(binary, ['help'], { cwd: workspace, env, encoding: 'utf8' })
   const result = run()
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(JSON.parse(result.stdout).result.map(operation => operation.id), ['core.help', 'installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan'])
+  assert.deepEqual(JSON.parse(result.stdout).result.map(operation => operation.id), ['core.help', 'installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan', 'installer.migration-plan'])
   const preflight = spawnSync(binary, ['project', 'install', 'preflight'], { cwd: workspace, env, encoding: 'utf8' })
   assert.equal(preflight.status, 0, preflight.stderr)
   assert.equal(JSON.parse(preflight.stdout).result.route, 'clean-install')
@@ -77,6 +78,14 @@ try {
   }, options)
   const installBlueprint = JSON.parse(readFileSync(new URL('./fixtures/software-blueprint.json', import.meta.url), 'utf8'))
   installBlueprint.sources = []
+  const legacy = join(temporary, 'legacy')
+  mkdirSync(legacy)
+  await generateKit({ root: legacy, blueprint: installBlueprint, write: true })
+  const migration = invoke(binary, ['project', 'migrate', 'plan'], undefined, { cwd: legacy }).result
+  assert.equal(migration.state, 'awaiting-approval')
+  assert.equal(migration.runtime.target.manifest, pin.manifest)
+  assert.deepEqual(request('installer.migration-plan', {}, { cwd: legacy }).result, migration)
+  assert.equal(existsSync(join(legacy, installBlueprint.project.slug + '-helm')), false)
   const analysisRequest = { slug: installBlueprint.project.slug, sources: [], answers: {} }
   const analysis = request('installer.analysis-preview', { request: analysisRequest, blueprint: installBlueprint }).result
   const settings = {

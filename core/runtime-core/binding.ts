@@ -191,6 +191,29 @@ export function resolveBinding(cwd: string, stateDirectory: string) {
   }
 }
 
+// Migration precedes binding. Keep unavailable entries visible and verify each
+// worktree against the same Git common directory before inspecting its files.
+export function migrationWorktrees(cwd: string) {
+  const canonical = realpathSync(cwd)
+  const target = gitLocation(canonical)
+  if (!target) return [{ root: canonical, head: null, available: true }]
+  if (target.root !== canonical) throw new Error('Expected a worktree root')
+  return runGit(target.root, ['worktree', 'list', '--porcelain', '-z']).split('\0\0').filter(Boolean).map(record => {
+    const lines = record.split('\0')
+    const root = lines[0].slice(9)
+    const head = lines.find(line => line.startsWith('HEAD '))?.slice(5) ?? null
+    let available = false
+    if (lines[0].startsWith('worktree ') && isAbsolute(root) &&
+        !lines.some(line => line === 'bare' || line.startsWith('prunable'))) {
+      try {
+        const location = realpathSync(root) === root && gitLocation(root)
+        available = !!location && location.root === root && location.commonDir === target.commonDir
+      } catch { /* Missing or inaccessible worktree. */ }
+    }
+    return { root, head, available }
+  })
+}
+
 export function projectWorktrees(cwd: string, stateDirectory: string) {
   const binding = resolveBinding(cwd, stateDirectory)
   if (!binding) return []

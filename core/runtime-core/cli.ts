@@ -18,6 +18,7 @@ import { workspaceFingerprint } from '../../services/context/files'
 import { activateProvider, activationInput, activationProviders, previewActivation } from '../../services/installer/activation'
 import { previewManualBlueprint } from '../../services/installer/analysis'
 import { installPreflight, installPreviewInput, previewInstallation } from '../../services/installer/preview'
+import { planMigration } from '../../services/installer/migration'
 import { updateProject, updateReads, updateWrites } from '../../services/installer/update'
 import { applyInstallation, installApplyInput, installPlanInput, planInstallation } from '../../services/installer/transaction'
 
@@ -70,9 +71,9 @@ async function run(args: string[]) {
   }
 
   const installerRequest = headless && validRequest(value) &&
-    ['installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan', 'installer.apply'].includes(value.operation)
+    ['installer.migration-plan', 'installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan', 'installer.apply'].includes(value.operation)
   const installerCli = command.length === 3 && command[0] === 'project' &&
-    command[1] === 'install' && command[2] === 'preflight'
+    ((command[1] === 'install' && command[2] === 'preflight') || (command[1] === 'migrate' && command[2] === 'plan'))
   const bundle = launchedBundle(process.env)
   let binding: ReturnType<typeof resolveBinding>
   const state = process.env.HELM_BINDINGS_DIR ?? join(homedir(), '.helm-project', 'bindings')
@@ -143,6 +144,12 @@ async function run(args: string[]) {
       route: { native: 'helm_installer_plan' },
       result: { type: 'object', required: ['files', 'planDigest'] },
       run: input => planInstallation(process.cwd(), path, state, input, bundle),
+    },
+    {
+      id: 'installer.migration-plan', scope: 'global', effects: ['read'], input: noInput,
+      route: { cli: ['project', 'migrate', 'plan'], native: 'helm_installer_migration_plan' },
+      result: { type: 'object', required: ['state', 'worktrees', 'planDigest'] },
+      run: () => planMigration(process.cwd(), bundle),
     },
     {
       id: 'installer.apply', scope: 'global', effects: ['read', 'write'], input: installApplyInput,

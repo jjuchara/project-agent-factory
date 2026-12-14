@@ -166,7 +166,7 @@ test('binding inherits canonical Git identity without trusting an adjacent or ne
     assert.equal(result.status, value.error ? 1 : 0)
     return value
   }
-  const globalOperations = ['core.help', 'installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan']
+  const globalOperations = ['core.help', 'installer.preflight', 'installer.analysis-preview', 'installer.preview', 'installer.plan', 'installer.migration-plan']
   assert.deepEqual(call(neighbor, ['help']).result.map(item => item.id), globalOperations)
   assert.equal(call(neighbor, ['project', 'install', 'preflight']).result.route, 'clean-install')
   assert.equal(call(anchor, ['project', 'install', 'preflight']).result.route, 'update-or-migrate')
