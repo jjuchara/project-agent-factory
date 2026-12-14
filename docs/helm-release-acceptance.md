@@ -14,6 +14,12 @@ Ubuntu 24.04 LTS, Windows 10 22H2, and Windows 11 25H2 checks on separate
 x86-64 machines. Each result qualifies the OS, architecture, and environment
 actually exercised. HeLm 1.0 release acceptance requires the full matrix below.
 
+A separate full-system x86-64 guest may qualify under emulation. Label the
+result as emulated and record the hypervisor version, host architecture,
+guest OS build, virtual CPU configuration and memory. Running an x64 binary
+inside an ARM64 guest does not qualify the x86-64 OS. Keep all required
+environments and checks. Record emulator limitations as blockers.
+
 ## Required release environments
 
 | OS | Terminal | Herdr | VS Code | Native DSH |

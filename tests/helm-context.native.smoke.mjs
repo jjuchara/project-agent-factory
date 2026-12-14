@@ -14,6 +14,8 @@ const liveCross = Boolean(configuredOpenCode)
 const liveCodex = opencode === '--live-codex' || liveCross
 const testOpenCode = opencode !== '--live-codex'
 const attachCheck = process.env.HELM_ACCEPT_ATTACH === '1'
+const verifyDelivery = process.env.HELM_ACCEPT_DELIVERY === '1'
+if (verifyDelivery) assert.ok(liveCross, 'HELM_ACCEPT_DELIVERY requires the live cross-provider command')
 const verifyJobs = process.env.HELM_ACCEPT_JOBS === '1'
 assert.ok(codex && opencode, 'Supply Codex 0.174.0 and OpenCode V2 2.4.1 executables, or Codex and --live-codex')
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'helm-native-')))
@@ -276,8 +278,7 @@ try {
   const journalDirectory = join(root, 'receipts')
   mkdirSync(journalDirectory)
   const journal = deliveryJournal(journalDirectory)
-  async function handoff(adapter, target, deliveryId, sourceId = 'fixture') {
-    const now = Date.now()
+  async function handoff(adapter, target, deliveryId, sourceId = 'fixture', now = Date.now(), timeoutMs = 8000) {
     const targetScope = { projectId, workspaceId: target.identity.workspaceId }
     const { package: packet } = exportContext({
       revision: 1, createdAt: now, expiresAt: now + 60_000, source: scopes[0], target: targetScope,
@@ -289,12 +290,19 @@ try {
     return deliverContext({
       deliveryId, packet, source: scopes[0], target,
       targetAuthority: { scope: target.identity, allowedEffects: ['delivery'], capabilities: ['context.receive'] },
-      workspaces, fingerprint: () => undefined, adapter, journal, timeoutMs: 8000,
+      workspaces, fingerprint: () => undefined, adapter, journal, timeoutMs,
     })
+  }
+  async function checkBusy(adapter, target, id) {
+    const receipt = await handoff(adapter, target, id)
+    assert.equal(receipt.status, 'rejected', JSON.stringify(receipt))
+    assert.equal(receipt.reason, 'busy', JSON.stringify(receipt))
+    console.log(target.identity.provider + ' refused a second delivery while busy')
   }
   const codexReceipt = await handoff(codexAdapter, codexRows[1], marker)
   assert.equal(codexReceipt.status, 'delivered')
   assert.equal(typeof codexReceipt.nativeReceiptId, 'string')
+  if (verifyDelivery) await checkBusy(codexAdapter, codexRows[1], marker + '-busy')
   let acknowledged
   if (liveCodex) {
     const targetId = codexRows[1].identity.sessionId
@@ -424,6 +432,7 @@ try {
         text: 'State the exact deliveryId in the queued HeLm context. Reply without using tools.',
         resume: true, delivery: 'queue',
       })
+      if (verifyDelivery) await checkBusy(openAdapter, openRows[2], marker + '-oc-busy')
       let accepted = false
       for (let attempt = 0; attempt < 60; attempt++) {
         const history = await native('experimental/session/' + selectedId + '/export')
@@ -441,8 +450,39 @@ try {
       }
       console.log('OpenCode 2.4.1 live DeepSeek model acknowledged the queued Codex context')
     }
+    if (verifyDelivery) {
+      // Drop only the response to a real inbox write. A retry must never post twice.
+      const target = openRows[0]
+      const id = marker + '-lost-ack'
+      let attempts = 0
+      let queued = false
+      const loseAck = {
+        resolve: openAdapter.resolve,
+        async send(...args) {
+          attempts++
+          const reply = await openAdapter.send(...args)
+          queued = reply.status === 'queued'
+          return new Promise(() => {})
+        },
+      }
+      const initialTime = Date.now()
+      const deliver = () => handoff(loseAck, target, id, 'fixture', initialTime, 1500)
+      const unknown = await deliver()
+      assert.ok(queued)
+      assert.equal(unknown.status, 'unknown')
+      assert.equal((await deliver()).status, 'unknown')
+      assert.equal(attempts, 1)
+      const inbox = await native('session/' + target.identity.sessionId + '/inbox')
+      assert.ok(JSON.stringify(inbox).includes(id))
+      console.log('OpenCode inbox confirmed delivery after lost acknowledgement; retry did not resend')
+    }
     await native('session/' + openRows[2].identity.sessionId, 'DELETE')
     assert.equal(await openAdapter.resolve(openRows[2], new AbortController().signal), undefined)
+    if (verifyDelivery) {
+      const stale = await handoff(openAdapter, openRows[2], marker + '-closed')
+      assert.equal(stale.status, 'rejected', JSON.stringify(stale))
+      console.log('OpenCode deleted session rejected: ' + stale.reason)
+    }
     if (!liveCross) console.log('OpenCode 2.4.1 native transport: exact native cwd verified and queue acknowledged without model wake-up')
   }
 } finally {

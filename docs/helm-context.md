@@ -106,3 +106,11 @@ The harness cleans up the pinned profile on exit.
 node tests/helm-context.native.smoke.mjs /path/to/codex-0.174.0 --live-codex
 node tests/helm-context.native.smoke.mjs /path/to/codex-0.174.0 /path/to/opencode-2.4.1 /path/to/configured-opencode
 ```
+
+Set `HELM_ACCEPT_DELIVERY=1` on the live cross-provider command to check
+busy Codex and OpenCode sessions, a deleted OpenCode endpoint and a retry
+after a lost response. The probe sends a real marker to a separate disposable
+OpenCode inbox, withholds its acknowledgement and repeats the identical
+delivery. Both results must be `unknown` with exactly one send attempt.
+The busy checks require an active model turn when the second delivery
+arrives. Record a missed busy window separately from a confirmed policy failure.
