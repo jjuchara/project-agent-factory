@@ -146,4 +146,7 @@ manifest and canonical bundle directory in the machine-local binding. The
 project kit carries a portable lock. Project operations return
 `runtime-pin-mismatch` when invoked through a different bundle and
 `binding-invalid` if the installed lock has changed. Linked worktrees
-inherit the bundle through their anchor. See the [installer contract](helm-installer.md).
+inherit the bundle through their anchor. Explicit local project update
+commands can run from another verified launcher to inspect or switch a pin
+and recover a partial transaction. The manifest field `updateVersion: 1`
+declares support for this two-launcher workflow. See the [installer contract](helm-installer.md).

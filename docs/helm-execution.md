@@ -89,3 +89,11 @@ with `DSH_NODE_MODULES`; `DSH_LIVE_CREDENTIALS_FILE` selects a host-approved
 DSH credential store for the live check. Each provider run uses synthetic data.
 
 The [installer analysis host](helm-analysis.md) uses this execution API for pre-installation blueprint analysis.
+
+### Runtime lifetime
+
+When the workspace resolver supplies an installed runtime, the manager copies
+its pin into the private job journal at submission. Queued work, child jobs
+and recovery use the original pin. The host still rechecks workspace scope
+before launch. Trusted routes receive the pin on their ticket and must honor
+it for the job lifetime. Public job receipts omit the local runtime path.

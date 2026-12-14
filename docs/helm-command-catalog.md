@@ -136,3 +136,13 @@ inputs and the separate approval boundary for file writes and activation.
 | `installer.activate-<provider>` | Explicit local `helm-project project install activate <provider>` with approved digest on stdin | Local CLI only |
 
 Provider IDs are `codex`, `claude`, `opencode` and `dsh`.
+
+## Pinned project updates
+
+| Operation | CLI | Native route |
+| --- | --- | --- |
+| `installer.update-check`, `installer.update-plan`, `installer.update-verify` | `helm-project project update <check\|plan\|verify>` | `helm_update_<action>` on the pinned runtime |
+| `installer.update-apply`, `installer.update-rollback`, `installer.update-recover` | `helm-project project update <apply\|rollback\|recover>` with an approved digest on stdin | Local CLI only |
+
+See the [installer contract](helm-installer.md#update-a-pinned-installation)
+for the launcher required by each action.

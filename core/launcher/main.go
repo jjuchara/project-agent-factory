@@ -29,6 +29,7 @@ type lock struct {
 }
 
 type manifest struct {
+	UpdateVersion   int               `json:"updateVersion"`
 	SchemaVersion   int               `json:"schemaVersion"`
 	ProtocolVersion int               `json:"protocolVersion"`
 	Release         string            `json:"release"`

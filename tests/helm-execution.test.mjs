@@ -213,3 +213,23 @@ test('nested jobs use their own slots and recheck binding when dequeued', async 
   running[0].resolve(completion(running[0].job))
   await statusIs(host, parent, 'succeeded')
 })
+
+test('queued jobs retain their submission runtime across an update and new jobs use the new pin', async () => {
+  const running = []
+  const runtime = { root: fixture, manifest: 'a'.repeat(64), release: '1.0.0', projectLockSha256: 'b'.repeat(64) }
+  const { host } = newHost({
+    kind: 'native', run: job => new Promise(resolve => running.push({ job, resolve })),
+  }, { resolveWorkspace: scope => ({ scope, root: fixture, runtime }) })
+  const first = submit(host, 'first')
+  submit(host, 'queued')
+  runtime.release = '1.1.0'
+  const last = submit(host, 'last')
+  assert.equal('runtime' in first, false)
+  for (const index of [0, 1, 2]) {
+    await delay(0)
+    const { job, resolve } = running[index]
+    assert.equal(job.runtime.release, index === 2 ? '1.1.0' : '1.0.0')
+    resolve(completion(job))
+  }
+  await statusIs(host, last, 'succeeded')
+})

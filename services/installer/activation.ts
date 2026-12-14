@@ -97,7 +97,7 @@ function activationPlan(binding: Binding, state: string, provider: Provider) {
     release: { release: binding.runtime.release, manifest: binding.runtime.manifest },
     ...(dsh && { launchArguments: dsh.launchArguments }),
     files: files.map(({ name, path, content }) => ({ name, path, sha256: hash(content) })),
-    receiptPath: join(installDirectory, binding.key + '.' + provider + '-' + binding.scope.workspaceId + '.json'),
+    receiptPath: join(installDirectory, binding.key + '.' + provider + '-' + binding.scope.workspaceId + '.' + binding.runtime.manifest + '.json'),
   }
   const planDigest = hash(encode(plan))
   const conflicts = files.filter(({ base, path, content }) =>

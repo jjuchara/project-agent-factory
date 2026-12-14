@@ -132,3 +132,41 @@ Use the entry point shipped with the verified offline bundle for
 [macOS](install-macos.md), [Linux and Unix](install-linux.md), or
 [Windows](install-windows.md). Each passes the installation commands and
 approved request inputs to the pinned launcher in the selected directory.
+
+## Update a pinned installation
+
+Retain both trusted offline bundles in separate directories. Run the following
+commands from the installation anchor. Both manifests must declare the same
+platform and version 1 of the manifest, protocol and update contract
+(`updateVersion`). Earlier bundles, changes to the managed path set and schema
+transitions require a separate migration plan.
+
+1. Use the **target** launcher for `project update check` and
+   `project update plan`. Review the source and target bundle identities,
+   file paths, hashes and actions. These commands perform no writes.
+2. After approval, run `project update apply` with the target launcher.
+   Supply `{"approvedPlanDigest":"<planDigest>"}` on stdin. A changed input
+   requires a fresh review. Repeating the approved operation on the exact
+   resulting installation returns `current`.
+3. Run `project update verify` with the target launcher. Confirm project
+   status in each worktree. Existing provider registrations stay in place.
+   Activation receipts are scoped to the workspace, provider and manifest.
+4. To reverse a completed update, use the **source** launcher for
+   `project update rollback`. If check reports `recovery-required`, use
+   the source launcher for `project update recover` to restore the snapshot.
+   Approve each action separately and supply the original plan digest in
+   the same stdin format. Keep the plan and both launchers available.
+
+The installer serializes writers per local binding. Under `bindings/installs`
+it retains a digest-bound snapshot of both file sets and completion receipts.
+A pending journal identifies an interrupted operation. Replacement uses a
+verified temporary file beside each destination. The binding switches last.
+A partial update can temporarily prevent normal project commands. Recovery
+rejects bytes outside the recorded file versions. Keep the machine-local
+directory private. Do not edit the kit during an update.
+
+Only unchanged managed files, the project lock, installation receipt and
+local binding can be replaced. The blueprint, profile and marker are checked
+as preconditions. Seed files, user blocks, data and provider files remain
+untouched. No downloads, data migration, provider restart or bundle deletion
+occur. Hosts must retain pinned bundles for active jobs and sessions.

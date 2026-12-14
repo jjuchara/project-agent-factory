@@ -112,6 +112,18 @@ try {
   appendFileSync(projectLockFile, '\n')
   assert.equal(invoke(binary, status).error.code, 'binding-invalid')
   writeFileSync(projectLockFile, projectLock)
+  const update = (action, approval) => invoke(secondBinary, ['project', 'update', action], approval)
+  const next = update('plan').result
+  assert.equal(next.state, 'available')
+  const approval = { approvedPlanDigest: next.planDigest }
+  assert.equal(update('apply', approval).result.state, 'updated')
+  assert.equal(update('apply', approval).result.state, 'current')
+  assert.equal(update('verify').result.state, 'current')
+  assert.equal(invoke(binary, status).error.code, 'runtime-pin-mismatch')
+  assert.equal(invoke(secondBinary, status).result.runtime.manifest, readLock(second).manifest)
+  assert.equal(invoke(binary, ['project', 'update', 'rollback'], approval).result.state, 'restored')
+  assert.equal(readFileSync(projectLockFile, 'utf8'), projectLock)
+  assert.equal(invoke(binary, status).result.runtime.manifest, pin.manifest)
   const gitRoot = join(temporary, 'repository')
   const worktree = join(temporary, 'linked workspace')
   mkdirSync(gitRoot)
@@ -148,6 +160,22 @@ try {
   assert.deepEqual(invoke(binary, activate, codexApproval, gitOptions).result, codexReceipt)
   assert.equal(existsSync(join(gitRoot, '.codex')), false)
   assert.equal(existsSync(join(worktree, '.agents')), false)
+
+  const gitUpdate = ['project', 'update', 'plan']
+  assert.equal(invoke(secondBinary, gitUpdate, undefined, linkedOptions).error.code, 'operation-failed')
+  const gitDigest = invoke(secondBinary, gitUpdate, undefined, gitOptions).result.planDigest
+  const gitApproval = { approvedPlanDigest: gitDigest }
+  assert.equal(invoke(binary, ['request'], {
+    protocolVersion: 1, schemaVersion: 1, requestId: 'update', operation: 'installer.update-apply',
+    scope: gitReceipt.scope, input: gitApproval,
+  }, gitOptions).error.code, 'effect-denied')
+  assert.equal(invoke(secondBinary, ['project', 'update', 'apply'], gitApproval, gitOptions).result.state, 'updated')
+  assert.equal(invoke(secondBinary, status, undefined, linkedOptions).result.runtime.manifest, readLock(second).manifest)
+  const revised = invoke(secondBinary, activationPreview, undefined, gitOptions).result
+  assert.notEqual(revised.receiptPath, codexPlan.receiptPath)
+  assert.deepEqual(revised.conflicts, [])
+  assert.equal(invoke(binary, ['project', 'update', 'rollback'], gitApproval, gitOptions).result.state, 'restored')
+  assert.deepEqual(invoke(binary, activate, codexApproval, gitOptions).result, codexReceipt)
 
   const [modifiedSkill] = codexPlan.files
   const originalSkill = readFileSync(modifiedSkill.path, 'utf8')

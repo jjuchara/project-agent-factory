@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { AnySchema } from 'ajv'
 import type { Authority } from '../../core/runtime-core/catalog'
 import { sameScope, validator } from '../../core/runtime-core/protocol'
+import type { InstalledRuntime } from '../../core/runtime-core/release'
 import type { Scope } from '../../core/runtime-core/protocol'
 
 const id = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' }
@@ -21,7 +22,7 @@ const validSubmission = validator.compile<Submission>(jobInputSchema)
 
 type Ticket = {
   schemaVersion: 1, jobId: string, requestId: string, scope: Scope,
-  profile: string, deadline: number, parentJobId?: string,
+  profile: string, deadline: number, parentJobId?: string, runtime?: InstalledRuntime,
 }
 // A returned completion attests the whole job has stopped. Throw on uncertain transport or exit.
 export type JobCompletion = {
@@ -51,14 +52,14 @@ function encode(value: unknown) {
 function ticket({ fingerprint, status, stop, reason, output, ...rest }: Record): Ticket {
   return rest
 }
-function receipt({ fingerprint, stop, ...rest }: Record) {
+function receipt({ fingerprint, stop, runtime, ...rest }: Record) {
   return structuredClone(rest)
 }
 
 // One managing host owns the journal directory and the limit across its workspaces.
 export function jobManager(options: {
   directory: string, limit: number, profiles: ReadonlyMap<string, JobProfile>,
-  resolveWorkspace: (scope: Scope) => { scope: Scope, root: string } | undefined,
+  resolveWorkspace: (scope: Scope) => { scope: Scope, root: string, runtime?: InstalledRuntime } | undefined,
 }) {
   if (!Number.isSafeInteger(options.limit) || options.limit < 1) throw new Error('Invalid job limit')
   const profiles = new Map(Array.from(options.profiles, ([name, profile]) => [name, {
@@ -207,14 +208,21 @@ export function jobManager(options: {
       if (!approved.accepts(input) || deadline <= Date.now() || deadline - Date.now() > 120_000) {
         return { error: 'invalid-input' }
       }
+      let runtime: InstalledRuntime | undefined
       if (parentJobId) {
         const parent = resolve(parentJobId, authority, 'spawn')
         if (!parent || parent.status !== 'running' || deadline > parent.deadline ||
             !profiles.get(parent.profile)?.allowChildren) return { error: 'delegation-denied' }
+        runtime = parent.runtime
+      } else {
+        let binding: ReturnType<typeof options.resolveWorkspace>
+        try { binding = options.resolveWorkspace(scope) } catch { /* Fail closed below. */ }
+        if (!binding || !sameScope(binding.scope, scope)) return { error: 'scope-mismatch' }
+        runtime = binding.runtime
       }
       const record: Record = {
         schemaVersion: 1, jobId: randomUUID(), requestId, scope, profile, deadline,
-        parentJobId, fingerprint, status: 'queued',
+        parentJobId, ...(runtime && { runtime: structuredClone(runtime) }), fingerprint, status: 'queued',
       }
       save(record)
       jobs.set(record.jobId, record)

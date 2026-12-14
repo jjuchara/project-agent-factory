@@ -63,7 +63,7 @@ try {
     .filter(name => name !== launcher)
     .map(name => [name, digest(name)]))
   const writeJSON = (name, value) => writeFileSync(join(staging, name), JSON.stringify(value, null, 2) + '\n')
-  writeJSON('release.json', { schemaVersion: 1, protocolVersion: 1, release, platform: targetOS + '/' + targetArch, nodeVersion, artifacts })
+  writeJSON('release.json', { schemaVersion: 1, protocolVersion: 1, updateVersion: 1, release, platform: targetOS + '/' + targetArch, nodeVersion, artifacts })
   const manifest = digest('release.json')
   const blueprintDigest = blueprint ? hash(readFileSync(resolve(blueprint))) : undefined
   const generation = blueprintDigest ? {

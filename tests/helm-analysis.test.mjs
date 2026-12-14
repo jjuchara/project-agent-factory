@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -12,11 +13,12 @@ const temporary = mkdtempSync(join(tmpdir(), 'helm-analysis-test-'))
 after(() => rmSync(temporary, { recursive: true, force: true }))
 const entry = join(temporary, 'entry.ts')
 writeFileSync(entry, [
+  'services/installer/transaction.ts', 'services/installer/update.ts', 'core/runtime-core/binding.ts',
   'services/installer/analysis.ts', 'adapters/managed-job-process.ts',
 ].map(path => `export * from ${JSON.stringify(join(process.cwd(), path))}`).join('\n'))
 const bundle = join(temporary, 'test.cjs')
 buildSync({ entryPoints: [entry], outfile: bundle, bundle: true, platform: 'node', format: 'cjs' })
-const { createAnalysisHost, managedJobProcess, previewManualBlueprint, requireBlueprintApproval } =
+const { planInstallation, applyInstallation, resolveBinding, updateProject, createAnalysisHost, managedJobProcess, previewManualBlueprint, requireBlueprintApproval } =
   createRequire(import.meta.url)(bundle)
 const baseBlueprint = JSON.parse(readFileSync(new URL('./fixtures/software-blueprint.json', import.meta.url), 'utf8'))
 const source = { id: 'notes', location: 'требования.md', authority: 'canonical', status: 'user-confirmed' }
@@ -252,4 +254,71 @@ test('file plan is approved independently, resumes after a process exit, and pre
   const { receiptPath, ...receipt } = completed
   assert.deepEqual(JSON.parse(readFileSync(receiptPath, 'utf8')), receipt)
   assert.equal(existsSync(join(root, '.codex')), false)
+})
+
+test('pinned update excludes rival writers and restores only the approved snapshot after interruption', t => {
+  const { parent, root, request, blueprint } = fixture()
+  const state = join(parent, 'bindings')
+  const analysis = previewManualBlueprint(root, request, blueprint)
+  const settings = {
+    request, proposal: analysis.proposal, approvedDigest: analysis.approvalDigest,
+    projectId: 'update-fixture', mode: 'standalone', providers: ['codex'], artifacts: {},
+  }
+  function releasePin(release, updateVersion = 1) {
+    const root = join(parent, release)
+    mkdirSync(root)
+    const data = JSON.stringify({ release, updateVersion, platform: 'fixture', schemaVersion: 1, protocolVersion: 1 })
+    writeFileSync(join(root, 'release.json'), data)
+    return { root, release, manifest: createHash('sha256').update(data).digest('hex') }
+  }
+  const first = releasePin('1.0.0')
+  const second = releasePin('1.1.0')
+  const plan = planInstallation(root, '', state, { settings }, first)
+  applyInstallation(root, '', state, { settings, approvedPlanDigest: plan.planDigest }, first)
+  const binding = () => resolveBinding(root, state)
+  const update = (action, digest, target = second) => updateProject(binding(), state, target, action, digest)
+  const kit = join(binding().anchor, binding().project.paths.kit)
+  const lock = join(kit, 'helm.lock.json')
+  const original = readFileSync(lock, 'utf8')
+  const managed = join(kit, 'README.md')
+  const text = readFileSync(managed, 'utf8')
+  const seed = join(kit, 'notes.md')
+  writeFileSync(seed, 'private')
+  const { planDigest } = update('plan')
+  assert.equal(update('check').planDigest, planDigest)
+  assert.throws(() => update('plan', undefined, releasePin('2.0.0', 2)), /migration/)
+  assert.throws(() => update('apply', 'a'.repeat(64)), /Plan changed/)
+  writeFileSync(managed, 'edited')
+  assert.throws(() => update('apply', planDigest), /modified/)
+  assert.equal(readFileSync(managed, 'utf8'), 'edited')
+  writeFileSync(managed, text)
+  writeFileSync(lock, JSON.stringify({ ...JSON.parse(original), schemaVersion: 2 }))
+  assert.throws(() => update('plan'), /Incompatible/)
+  writeFileSync(lock, original)
+  const fs = createRequire(import.meta.url)('node:fs')
+  const rename = fs.renameSync
+  const hook = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === lock) {
+      assert.throws(() => update('apply', planDigest), /busy/)
+      rename(from, to)
+      throw new Error('interrupted')
+    }
+    rename(from, to)
+  })
+  assert.throws(() => update('apply', planDigest), /interrupted/)
+  hook.mock.restore()
+  assert.equal(update('check').state, 'recovery-required')
+  assert.notEqual(readFileSync(lock, 'utf8'), original)
+  writeFileSync(managed, 'foreign')
+  assert.throws(() => update('recover', planDigest, first), /Foreign edit/)
+  assert.equal(readFileSync(managed, 'utf8'), 'foreign')
+  writeFileSync(managed, text)
+  assert.equal(update('recover', planDigest, first).state, 'restored')
+  assert.equal(readFileSync(lock, 'utf8'), original)
+  assert.equal(update('apply', planDigest).state, 'updated')
+  assert.equal(update('verify').state, 'current')
+  assert.throws(() => update('rollback', planDigest), /Wrong update launcher/)
+  assert.equal(update('rollback', planDigest, first).state, 'restored')
+  assert.equal(readFileSync(seed, 'utf8'), 'private')
+  assert.equal(update('verify', undefined, first).state, 'current')
 })

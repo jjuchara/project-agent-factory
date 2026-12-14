@@ -18,7 +18,7 @@ import { workspaceFingerprint } from '../../services/context/files'
 import { activateProvider, activationInput, activationProviders, previewActivation } from '../../services/installer/activation'
 import { previewManualBlueprint } from '../../services/installer/analysis'
 import { installPreflight, installPreviewInput, previewInstallation } from '../../services/installer/preview'
-
+import { updateProject, updateReads, updateWrites } from '../../services/installer/update'
 import { applyInstallation, installApplyInput, installPlanInput, planInstallation } from '../../services/installer/transaction'
 
 const noInput = { type: 'object', additionalProperties: false }
@@ -41,13 +41,18 @@ function readRequest() {
 async function run(args: string[]) {
   const headless = args.length === 1 && args[0] === 'request'
   const command = args.length === 0 || (args.length === 1 && args[0] === '--help') ? ['help'] : args
+  const update = args.length === 3 && args[0] === 'project' && args[1] === 'update' &&
+    [...updateReads, ...updateWrites].find(action => action === args[2])
+  const updateWrite = update && updateWrites.includes(update)
   const explicitApply = args.length === 3 && args[0] === 'project' && args[1] === 'install' && args[2] === 'apply'
   const activationProvider = args.length === 4 && args[0] === 'project' && args[1] === 'install' &&
     args[2] === 'activate' && activationProviders.find(provider => provider === args[3])
   let value: unknown = request('core.help')
-  if (explicitApply || activationProvider) {
+  if (explicitApply || activationProvider || updateWrite) {
     try {
-      value = { ...request(explicitApply ? 'installer.apply' : 'installer.activate-' + activationProvider), input: readRequest() }
+      const operation = updateWrite ? 'installer.update-' + update :
+        explicitApply ? 'installer.apply' : 'installer.activate-' + activationProvider
+      value = { ...request(operation), input: readRequest() }
     } catch {
       return errorResponse(null, 'invalid-request')
     }
@@ -78,18 +83,18 @@ async function run(args: string[]) {
       return errorResponse(value, 'binding-invalid')
     }
   }
-  if (binding?.runtime !== undefined) {
+  if (!update && binding?.runtime !== undefined) {
     if (!binding.runtime || !sameBundle(binding.runtime, bundle)) return errorResponse(value, 'runtime-pin-mismatch')
     if (!/^[a-f0-9]{64}$/.test(binding.runtime.projectLockSha256) || !binding.project.paths.lock ||
         workspaceFingerprint(binding.anchor, binding.project.paths.lock) !== binding.runtime.projectLockSha256) {
       return errorResponse(value, 'binding-invalid')
     }
   }
-  if (activationProvider) value = { ...(value as object), scope: binding?.scope }
+  if (activationProvider || updateWrite) value = { ...(value as object), scope: binding?.scope }
   const testing = command[0] === 'test' ? matchSpecification(command) ?? matchExecution(command) : undefined
   const testWrite = testing && ['test.bundle.prepare', 'test.infrastructure.apply'].includes(testing.id) && testing.args.includes('--write')
   const authority: Authority = { scope: binding?.scope,
-    allowedEffects: explicitApply || activationProvider || testWrite ? ['read', 'write'] : ['read'], capabilities: [] }
+    allowedEffects: explicitApply || activationProvider || updateWrite || testWrite ? ['read', 'write'] : ['read'], capabilities: [] }
   const worktrees = () => projectWorktrees(process.cwd(), state)
   const fingerprint = (ref: string) => {
     if (!binding) return undefined
@@ -144,6 +149,18 @@ async function run(args: string[]) {
       result: { type: 'object', required: ['files', 'planDigest', 'state', 'receiptPath'] },
       run: input => applyInstallation(process.cwd(), path, state, input, bundle),
     },
+    ...(binding?.runtime ? [...updateReads, ...updateWrites].map(action => {
+      const write = updateWrites.includes(action)
+      return {
+        id: 'installer.update-' + action, scope: 'project' as const,
+        effects: write ? ['read', 'write'] as const : ['read'] as const,
+        input: write ? activationInput : noInput,
+        route: write ? undefined : { cli: ['project', 'update', action], native: 'helm_update_' + action },
+        result: { type: 'object', required: ['state', 'planDigest'] },
+        run: (input: unknown) => binding && updateProject(binding, state, bundle, action,
+          (input as { approvedPlanDigest?: string }).approvedPlanDigest),
+      }
+    }) : []),
     ...activationProviders.flatMap(provider => [
       {
         id: 'installer.activation-plan-' + provider, scope: 'project' as const, effects: ['read'] as const, input: noInput,
@@ -203,7 +220,7 @@ async function run(args: string[]) {
   ])
   if (testing) {
     value = { ...request(testing.id, authority.scope), input: { args: testing.args } }
-  } else if (!headless && !explicitApply && !activationProvider) {
+  } else if (!headless && !explicitApply && !activationProvider && !updateWrite) {
     const operation = catalog.list(authority).find(({ route }) => route?.cli &&
       route.cli.length === command.length && route.cli.every((arg, index) => arg === command[index]))
     if (!operation) return errorResponse(value, 'unknown-operation')
