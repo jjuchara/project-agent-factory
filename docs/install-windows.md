@@ -1,5 +1,7 @@
 # Install HeLm on Windows
 
+[Verify and unpack the release archive](helm-release.md) before continuing.
+
 Use PowerShell 7 and the verified Windows bundle for the host architecture.
 Windows 10 and Windows 11 share this entry point. Keep the unpacked bundle
 at its selected location and use a filesystem that supports hard links.

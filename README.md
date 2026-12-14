@@ -179,3 +179,5 @@ also runs as a native Cordis plugin. Preview its connection with
 `node scripts/dsh-plugin-init.mjs --check`; generated kits use
 `.projectAgents/activation/dsh/bootstrap.mjs --check`. Activation and profile installation
 require separate approval. See [dsh contracts and verification](docs/dsh.md).
+
+For versioned HeLm archives, follow the [candidate verification and recovery guide](docs/helm-release.md).

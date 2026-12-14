@@ -4,11 +4,14 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { unpackCandidate } from '../scripts/helm/release-archive.mjs'
 import { generateKit } from '../scripts/project-agents.mjs'
 
 const temporary = mkdtempSync(join(tmpdir(), 'helm-bundle-test-'))
 try {
-  const first = join(temporary, 'first')
+  const [archive, digest, ...extra] = process.argv.slice(2)
+  if (process.argv.length > 2 && (!archive || !digest || extra.length)) throw new Error('Expected archive and SHA-256')
+  const first = archive ? join(temporary, 'candidate', 'bundle') : join(temporary, 'first')
   const second = join(temporary, 'second')
   const workspace = join(temporary, 'workspace')
   const standalone = join(temporary, 'standalone')
@@ -22,11 +25,12 @@ try {
     '--blueprint', blueprint, renderer,
   ], { stdio: 'inherit' })
   const readLock = root => JSON.parse(readFileSync(join(root, 'helm.lock.json'), 'utf8'))
-  build(first)
+  if (archive) unpackCandidate(archive, digest, join(temporary, 'candidate'))
+  else build(first)
   writeFileSync(renderer, 'export const version = 2\n')
   build(second)
-  assert.equal(readLock(first).generation.blueprint, readLock(second).generation.blueprint)
-  assert.notEqual(readLock(first).generation.id, readLock(second).generation.id)
+  if (!archive) assert.equal(readLock(first).generation.blueprint, readLock(second).generation.blueprint)
+  if (!archive) assert.notEqual(readLock(first).generation.id, readLock(second).generation.id)
 
   const pin = readLock(first)
   cpSync(first, standalone, { recursive: true })

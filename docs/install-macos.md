@@ -1,5 +1,7 @@
 # Install HeLm on macOS
 
+[Verify and unpack the release archive](helm-release.md) before continuing.
+
 Use the verified macOS bundle for the host architecture and a Terminal or
 Herdr shell. Keep the unpacked bundle at its selected location while any
 project uses it. The launcher checks its manifest and artifacts before
