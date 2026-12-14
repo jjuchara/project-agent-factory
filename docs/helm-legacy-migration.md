@@ -128,3 +128,9 @@ The smoke covers a previously loaded legacy specification module, linked
 worktrees, analysis and software kits, two renderers with the same project
 blueprint, compatibility routes and rollback. Claude uses the documented
 project skill route and local digest checks. No model submission is needed.
+
+The migration smoke also stages the replacement Codex skills in a separate
+worktree before retiring the two matching legacy paths on a disposable copy.
+It checks deactivation, conflict handling and reactivation of all four
+adapters. The [removal procedure](helm-installer.md#deactivate-a-workspace-adapter)
+only covers registrations created with local ownership evidence.

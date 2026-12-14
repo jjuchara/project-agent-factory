@@ -15,7 +15,7 @@ import { discover } from '../../services/agents/discovery'
 import { draftSchema, exportContext, packageSchema, validateContext } from '../../services/context/package'
 import type { ContextPackage } from '../../services/context/package'
 import { workspaceFingerprint } from '../../services/context/files'
-import { activateProvider, activationInput, activationProviders, previewActivation } from '../../services/installer/activation'
+import { activateProvider, activationInput, activationProviders, deactivateProvider, previewActivation, previewRemoval } from '../../services/installer/activation'
 import { previewManualBlueprint } from '../../services/installer/analysis'
 import { installPreflight, installPreviewInput, previewInstallation } from '../../services/installer/preview'
 import { migrate, migrationPreview } from '../../services/installer/cutover'
@@ -49,12 +49,12 @@ async function run(args: string[]) {
     ['apply', 'rollback'].find(action => action === args[2])
   const explicitApply = args.length === 3 && args[0] === 'project' && args[1] === 'install' && args[2] === 'apply'
   const activationProvider = args.length === 4 && args[0] === 'project' && args[1] === 'install' &&
-    args[2] === 'activate' && activationProviders.find(provider => provider === args[3])
+    ['activate', 'deactivate'].includes(args[2]) && activationProviders.find(provider => provider === args[3])
   let value: unknown = request('core.help')
   if (explicitApply || activationProvider || updateWrite || migration) {
     try {
       const operation = migration ? 'installer.migration-' + migration : updateWrite ? 'installer.update-' + update :
-        explicitApply ? 'installer.apply' : 'installer.activate-' + activationProvider
+        explicitApply ? 'installer.apply' : 'installer.' + args[2] + '-' + activationProvider
       value = { ...request(operation), input: readRequest() }
     } catch {
       return errorResponse(null, 'invalid-request')
@@ -176,6 +176,19 @@ async function run(args: string[]) {
           (input as { approvedPlanDigest?: string }).approvedPlanDigest),
       }
     }) : []),
+    ...(binding?.runtime ? activationProviders.flatMap(provider => [
+      {
+        id: 'installer.removal-plan-' + provider, scope: 'project' as const, effects: ['read'] as const, input: noInput,
+        route: { cli: ['project', 'install', 'removal-plan', provider], native: 'helm_installer_removal_plan_' + provider },
+        result: { type: 'object', required: ['planDigest', 'files', 'conflicts'] },
+        run: () => binding && previewRemoval(binding, state, provider),
+      },
+      {
+        id: 'installer.deactivate-' + provider, scope: 'project' as const, effects: ['read', 'write'] as const,
+        input: activationInput, result: { type: 'object', required: ['state', 'removed'] },
+        run: (input: unknown) => binding && deactivateProvider(binding, state, provider, input),
+      },
+    ]) : []),
     ...activationProviders.flatMap(provider => [
       {
         id: 'installer.activation-plan-' + provider, scope: 'project' as const, effects: ['read'] as const, input: noInput,

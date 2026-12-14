@@ -155,3 +155,11 @@ The explicit local CLI commands `helm-project project migrate apply` and
 as described in the [migration procedure](helm-legacy-migration.md#apply-and-reverse-a-migration).
 The global operations `installer.migration-apply` and
 `installer.migration-rollback` have no native write route.
+
+## Workspace adapter removal
+
+`installer.removal-plan-<provider>` is a project read available as
+`helm-project project install removal-plan <provider>` or
+`helm_installer_removal_plan_<provider>`. The project write
+`installer.deactivate-<provider>` requires the explicit
+[local deactivation command](helm-installer.md#deactivate-a-workspace-adapter).

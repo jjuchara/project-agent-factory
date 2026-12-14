@@ -173,3 +173,24 @@ local binding can be replaced. The blueprint, profile and marker are checked
 as preconditions. Seed files, user blocks, data and provider files remain
 untouched. No downloads, data migration, provider restart or bundle deletion
 occur. Hosts must retain pinned bundles for active jobs and sessions.
+
+## Deactivate a workspace adapter
+
+Run `helm-project project install removal-plan <provider>` with the pinned
+launcher in the selected workspace. Review the provider, scope, files,
+conflicts and plan digest. After separate approval, pass
+`{"approvedPlanDigest":"<removal plan digest>"}` on stdin to
+`helm-project project install deactivate <provider>`.
+
+Activation records a local ownership proof only for files it creates.
+Removal requires the matching activation receipt and checks each file's
+content, device, inode and birth time. A prior installation without proof,
+an identical pre-existing file, a replaced file or a local edit requires
+manual review. The operation removes owned files and their local records.
+It leaves directories, project data, other worktrees and pinned bundles
+in place. After interruption review a new plan for the remaining files.
+
+Check discovery in a fresh session. Existing processes can keep cached
+registrations until restarted. Reconnect through the normal activation
+preview and approval. Explicitly review legacy routes separately. Never
+retire them solely because a new registration file exists.

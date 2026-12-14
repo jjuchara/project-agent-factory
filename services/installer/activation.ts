@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { lstatSync, readFileSync, realpathSync, unlinkSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { resolveBinding } from '../../core/runtime-core/binding'
 import { matchesFile, publishFile } from '../../core/runtime-core/publish-file'
 import { validator } from '../../core/runtime-core/protocol'
 import { describeArtifactDirectory } from '../artifacts/storage'
 import { occupied } from './preview'
+import { acquire } from './update'
 import { ensureDirectories } from './transaction'
 import { dshActivationFiles } from './dsh-activation'
 import { opencodeActivationFiles } from './opencode-activation'
@@ -114,7 +115,29 @@ export function previewActivation(binding: Binding, state: string, provider: Pro
   return { ...plan, planDigest, conflicts }
 }
 
+// An equal pre-existing file is usable but never becomes ours to uninstall.
+// Retain identity separately from the public, repeatable activation receipt.
+function ownership(receiptPath: string, file: { path: string, content: Buffer }) {
+  const stat = lstatSync(file.path, { bigint: true })
+  if (!stat.isFile() || !matchesFile(file.path, file.content)) throw new Error('Activation file changed')
+  const data = encode({ path: file.path, sha256: hash(file.content),
+    identity: [stat.dev, stat.ino, stat.birthtimeNs].map(String) })
+  return { path: join(dirname(receiptPath), hash(data) + '.owner.json'), data }
+}
+
+function exclusive<T>(binding: Binding, state: string, operation: () => T) {
+  const base = realpathSync(state)
+  const path = join(base, 'installs', binding.key + '.busy')
+  if (!ensureDirectories(base, path, false)) throw new Error('Missing install state')
+  const release = acquire(path)
+  try { return operation() } finally { release() }
+}
+
 export function activateProvider(binding: Binding, state: string, provider: Provider, approval: unknown) {
+  return exclusive(binding, state, () => activate(binding, state, provider, approval))
+}
+
+function activate(binding: Binding, state: string, provider: Provider, approval: unknown) {
   if (!validApproval(approval)) throw new Error('Explicit provider activation approval is required')
   const { plan, planDigest, files, conflicts } = activationPlan(binding, state, provider)
   if (planDigest !== approval.approvedPlanDigest || conflicts.length) throw new Error('Provider activation plan changed or conflicts')
@@ -124,8 +147,57 @@ export function activateProvider(binding: Binding, state: string, provider: Prov
   }
   for (const { path, content, base } of files) {
     ensureDirectories(base, path, true)
-    publishFile(path, content)
+    if (publishFile(path, content).state === 'created') {
+      const proof = ownership(plan.receiptPath, { path, content })
+      publishFile(proof.path, proof.data)
+    }
   }
   publishFile(plan.receiptPath, encode(receipt))
   return receipt
+}
+
+export function previewRemoval(binding: Binding, state: string, provider: Provider) {
+  const { plan, planDigest, conflicts, files } = activationPlan(binding, state, provider)
+  const receipt = encode({ ...plan, planDigest, state: 'awaiting-verification' })
+  const registered = occupied(plan.receiptPath)
+  if (registered && !matchesFile(plan.receiptPath, receipt)) conflicts.push(plan.receiptPath)
+  const removals = []
+  for (const file of [...files].reverse()) {
+    if (conflicts.includes(file.path) || !occupied(file.path)) continue
+    const proof = ownership(plan.receiptPath, file)
+    if (!registered || !occupied(proof.path) || !matchesFile(proof.path, proof.data)) {
+      conflicts.push(file.path)
+      continue
+    }
+    removals.push({ path: file.path, sha256: hash(file.content), proof: proof.path })
+  }
+  const detail = { schemaVersion: 1, action: 'deactivate', provider, scope: binding.scope, activationDigest: planDigest,
+    registered, receiptPath: plan.receiptPath, files: removals, conflicts, runtime: 'retain', data: 'retain' }
+  return { ...detail, planDigest: hash(encode(detail)) }
+}
+
+export function deactivateProvider(binding: Binding, state: string, provider: Provider, approval: unknown) {
+  if (!validApproval(approval)) throw new Error('Removal approval required')
+  return exclusive(binding, state, () => {
+    const removal = previewRemoval(binding, state, provider)
+    if (removal.planDigest !== approval.approvedPlanDigest || removal.conflicts.length) {
+      throw new Error('Removal plan changed or conflicts')
+    }
+    const { plan, planDigest, files } = activationPlan(binding, state, provider)
+    for (const entry of removal.files) {
+      const file = files.find(item => item.path === entry.path)!
+      ensureDirectories(file.base, file.path, false)
+      const proof = ownership(plan.receiptPath, file)
+      if (proof.path !== entry.proof || !matchesFile(proof.path, proof.data)) throw new Error('Ownership changed')
+      unlinkSync(file.path)
+      unlinkSync(proof.path)
+    }
+    if (removal.registered) {
+      if (!matchesFile(plan.receiptPath, encode({ ...plan, planDigest, state: 'awaiting-verification' }))) {
+        throw new Error('Receipt changed')
+      }
+      unlinkSync(plan.receiptPath)
+    }
+    return { state: 'deactivated', provider, planDigest: removal.planDigest, removed: removal.files.length }
+  })
 }
