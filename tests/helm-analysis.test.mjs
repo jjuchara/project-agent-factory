@@ -149,6 +149,8 @@ test('installer preflight and preview work from the autonomous CLI and never wri
   assert.deepEqual(plan.project.services, ['agents', 'context', 'execution'])
   const optedIn = cliRequest(cli, root, 'installer.preview', { ...settings, bddSpecification: true }).result
   assert.deepEqual(optedIn.project.services, [...plan.project.services, 'test'])
+  const execution = cliRequest(cli, root, 'installer.preview', { ...settings, bddExecution: true }).result
+  assert.deepEqual(execution.project.services, [...plan.project.services, 'test', 'test.execution'])
   assert.equal(plan.jobLimit, 3)
   assert.equal(plan.artifacts.mode, 'local')
   assert.match(plan.artifacts.writeScope, /section-engineering/)

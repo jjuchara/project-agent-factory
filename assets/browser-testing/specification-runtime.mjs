@@ -20226,7 +20226,7 @@ function matchSpecification(argv) {
   }
 }
 
-// scripts/testing/bdd.mjs
+// services/test/execution/coverage.mjs
 function checkCoverage(registry, mapping, run = null) {
   const results = registry.scenarios.map((scenario) => {
     const entry = mapping.scenarios?.find((item) => item.id === scenario.id);

@@ -325,3 +325,52 @@ test('BDD catalog dispatch is opt-in, workspace scoped and write gated', () => {
   assert.equal(call([...prepare, '--write']).result.specReady, true)
   assert.equal(call(['test', 'bundle', 'validate', '--bundle', 'bundle']).result.valid, true)
 })
+
+test('BDD execution requires specification and gates infrastructure writes and evidence by workspace', () => {
+  const root = mkdtempSync(join(temporary, 'execution-'))
+  const state = mkdtempSync(join(temporary, 'bindings-'))
+  writeProject(root, 'code')
+  const { key, record } = describeBinding(root)
+  writeFileSync(join(state, key + '.json'), JSON.stringify(record))
+  const marker = join(root, bindingFile)
+  const enable = services => writeFileSync(marker, JSON.stringify({ ...JSON.parse(readFileSync(marker)), services }))
+  const call = (...args) => {
+    const proc = spawnSync(process.execPath, [cli, 'test', ...args], {
+      cwd: root, env: { ...process.env, HELM_BINDINGS_DIR: state }, encoding: 'utf8',
+    })
+    assert.ok(proc.stdout, proc.stderr)
+    return JSON.parse(proc.stdout)
+  }
+  for (const services of [['test'], ['test.execution']]) {
+    enable(services)
+    assert.equal(call('infrastructure', 'audit').error.code, 'unknown-operation')
+  }
+  enable(['test', 'test.execution'])
+  assert.equal(call('infrastructure', 'audit').result.liveChecks.browser, 'not-run')
+  assert.equal(call('infrastructure', 'plan', '--root', '..').error.code, 'operation-failed')
+  const plan = call('infrastructure', 'plan').result
+  const apply = ['infrastructure', 'apply', '--plan', 'plan.json']
+  const save = (file, value) => writeFileSync(join(root, file), JSON.stringify(value))
+  save('plan.json', plan)
+  assert.equal(call(...apply).error.code, 'effect-denied')
+  const modified = structuredClone(plan)
+  modified.changes[0].content = '{}'
+  save('plan.json', modified)
+  assert.equal(call(...apply, '--write').error.code, 'operation-failed')
+  assert.equal(existsSync(join(root, 'package.json')), false)
+  save('plan.json', plan)
+  assert.deepEqual(call(...apply, '--write').result.executed, [])
+  assert.equal(call('schemas', 'list').result.length, 6)
+  assert.equal(call('data', 'validate', '--type', 'testing-profile', '--input', '.projectAgents/testing/profile.json').result.valid, true)
+  save('registry.json', { scenarios: [] })
+  save('report.json', { stats: { startTime: new Date(Date.now() + 1000).toISOString() }, suites: [] })
+  const run = call('results', 'import', '--registry', 'registry.json', '--input', 'report.json').result
+  assert.equal(run.kind, 'run-evidence')
+  save('run.json', run)
+  save('mapping.json', { scenarios: [] })
+  const coverage = ['coverage', 'check', '--registry', 'registry.json', '--mapping', 'mapping.json', '--run', 'run.json']
+  assert.equal(call(...coverage).result.valid, false)
+  writeFileSync(join(root, 'tests/e2e/fixtures.ts'), '// user changes')
+  assert.equal(call(...coverage).error.code, 'operation-failed')
+  assert.equal(call('infrastructure', 'plan').result.blockers.length, 1)
+})

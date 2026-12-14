@@ -118,6 +118,8 @@ explicit `browser-testing` choice remains compatible through dependency expansio
 
 The [specification CLI](docs/browser-testing.md#specification-cli) accepts both legacy
 commands and HeLm routes. New HeLm installations can opt in with `bddSpecification: true`.
+For a code repository, `bddExecution: true` includes specification and execution
+operations. Infrastructure changes still require a reviewed plan and explicit apply.
 
 Generation does not install target-project dependencies, browsers, MCP or CI. Project-owned
 features, bundles, registries, mappings, profiles, fixtures and evidence survive pack removal. See

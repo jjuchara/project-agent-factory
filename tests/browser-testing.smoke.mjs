@@ -44,7 +44,6 @@ try {
   const install = await run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund']);
   assert.equal(install.code, 0, install.output);
   const feature = `Feature: View removal\n  @bdd-111111111111\n  Scenario: Preserve linked record\n    Given an isolated view linked to a record\n    When the view is removed\n    Then the view is absent\n    And the linked record remains\n`;
-  await writeFile(path.join(root, 'tests/e2e/features/removal.feature'), feature);
   const steps = `import { expect } from '@playwright/test';\nimport { Given, When, Then } from '../fixtures';\nGiven('an isolated view linked to a record', async ({ page }) => { await page.goto(process.env.PAF_DEMO_BUG ? '/?bug=1' : '/'); });\nWhen('the view is removed', async ({ page }) => { await page.getByRole('button', { name: 'Remove view' }).click(); });\nThen('the view is absent', async ({ page }) => { await expect(page.getByRole('region', { name: 'Views', exact: true }).getByRole('article')).toHaveCount(0); });\nThen('the linked record remains', async ({ page }) => { await expect(page.getByRole('region', { name: 'Records', exact: true }).getByRole('article')).toHaveText('Example record', { timeout: 1000 }); });\n`;
   await writeFile(path.join(root, 'tests/e2e/steps/removal.ts'), steps);
   const cli = path.join(root, '.projectAgents/testing/cli.mjs');
@@ -79,9 +78,13 @@ try {
   const bundle = path.join(analystRoot, 'bundle');
   const prepared = await run(process.execPath, [analystCli, 'prepare-bundle', '--conversion', conversionFile, '--approval', approvalFile, '--input', original, '--metadata', metadataFile, '--registry', registryFile, '--diagnostics', diagnosticsFile, '--feature', featureFile, '--output', bundle, '--write']);
   assert.equal(prepared.code, 0, prepared.output);
-  const handoff = await run(process.execPath, [path.join(root, '.projectAgents/testing/specification-cli.mjs'), 'validate-bundle', '--bundle', bundle]);
+  const handoff = await run(process.execPath, [cli, 'test', 'bundle', 'validate', '--bundle', bundle]);
   assert.equal(handoff.code, 0, handoff.output);
-  const registry = result.registry;
+  assert.equal(JSON.parse(handoff.output).valid, true);
+  const registry = JSON.parse(await readFile(path.join(bundle, 'registry.json'), 'utf8'));
+  assert.deepEqual(registry, result.registry);
+  await writeFile(path.join(root, 'tests/e2e/features/removal.feature'),
+    await readFile(path.join(bundle, 'features/removal.feature')), { flag: 'wx' });
   await writeFile(path.join(root, 'registry.json'), JSON.stringify(registry));
   const record = registry.scenarios[0];
   const mapping = { schemaVersion: 1, projects: ['bdd-chromium'], scenarios: [{ id: record.id, approvedSignature: record.variants[0].signature, assertions: record.variants[0].expectations.map((item) => ({ expectationId: item.id, file: 'tests/e2e/steps/removal.ts', symbol: item.text })) }] };
@@ -91,10 +94,10 @@ try {
   const testArgs = ['node_modules/playwright/cli.js', 'test', '-c', 'playwright.bdd.config.ts', '--project=bdd-chromium'];
   const good = await run(process.execPath, testArgs);
   assert.equal(good.code, 0, good.output);
-  const imported = await run(process.execPath, [cli, 'import-results', '--registry', 'registry.json', '--input', 'test-results/results.json']);
+  const imported = await run(process.execPath, [cli, 'test', 'results', 'import', '--registry', 'registry.json', '--input', 'test-results/results.json']);
   assert.equal(imported.code, 0, imported.output);
   await writeFile(path.join(root, 'run.json'), imported.output);
-  const coverage = await run(process.execPath, [cli, 'check-coverage', '--registry', 'registry.json', '--mapping', 'mapping.json', '--run', 'run.json']);
+  const coverage = await run(process.execPath, [cli, 'test', 'coverage', 'check', '--registry', 'registry.json', '--mapping', 'mapping.json', '--run', 'run.json']);
   assert.equal(coverage.code, 0, coverage.output);
   const broken = await run(process.execPath, testArgs, { PAF_DEMO_BUG: '1' });
   assert.notEqual(broken.code, 0, 'Intentional application defect must fail');

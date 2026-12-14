@@ -16,6 +16,7 @@ export const installPreviewInput = {
     approvedDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     projectId: { type: 'string', maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$' },
     mode: { enum: ['standalone', 'orchestration'] },
+    bddExecution: { type: 'boolean' },
     bddSpecification: { type: 'boolean' },
     jobLimit: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
     providers: { type: 'array', uniqueItems: true, minItems: 1, items: { enum: providers } },
@@ -30,7 +31,7 @@ export const installPreviewInput = {
 }
 type PreviewInput = {
   request: unknown, proposal: unknown, approvedDigest: string, projectId: string,
-  mode: 'standalone' | 'orchestration', jobLimit?: number, bddSpecification?: boolean, providers: string[],
+  mode: 'standalone' | 'orchestration', jobLimit?: number, bddSpecification?: boolean, bddExecution?: boolean, providers: string[],
   artifacts: { externalRoot?: string, section?: string },
 }
 const validInput = validator.compile<PreviewInput>(installPreviewInput)
@@ -71,7 +72,8 @@ export function prepareInstallation(cwd: string, path: string, input: unknown) {
 
   const project = {
     schemaVersion: 1, projectId: input.projectId, slug, mode: input.mode,
-    services: ['agents', 'context', ...(input.mode === 'orchestration' ? ['execution'] : []), ...(input.bddSpecification ? ['test'] : [])],
+    services: ['agents', 'context', ...(input.mode === 'orchestration' ? ['execution'] : []),
+      ...(input.bddSpecification || input.bddExecution ? ['test'] : []), ...(input.bddExecution ? ['test.execution'] : [])],
     paths: { kit },
   }
   const artifactStorage = {

@@ -48,6 +48,12 @@ workspace and rejects symbolic links and nested project boundaries. Headless
 requests have read access only. Bundle preparation requires an explicit CLI
 `--write` and creates missing files exclusively, preserving identical artifacts.
 
+HeLm infrastructure apply requires an explicit CLI `--write` and a reviewed
+`--plan`. The service checks the bound workspace and compares the proposed changes
+against a fresh preview before writing. It runs no package scripts or browser.
+Headless requests cannot apply a plan. The execution layer can access the testing
+profile at `.projectAgents/testing/profile.json` in the bound workspace.
+
 The analyst-side runtime is bundled and requires no target package installation. It cannot approve
 business meaning. Specification handoff verifies manifest/schema, artifact hashes, approved status,
 diagnostics and full GitLab commit SHA. Branches, tags and merge requests without that immutable SHA

@@ -64,13 +64,13 @@ approval stay in the workflow. The service handles deterministic operations.
 | `check-coverage` | `test.coverage.check` | `coverage check` |
 | `schemas` | `test.schemas.list` | `schemas list` |
 
-The first six routes through `test.bundle.validate` are implemented. The remaining
-execution routes are reserved. Enable `bddSpecification` in the installer settings
-to register the specification routes in the bound workspace. Read operations
+Enable `bddSpecification` for the first six routes. Enable `bddExecution` for
+all twelve, including execution schemas on the shared data validation route. Read operations
 accept a scoped protocol request with `input.args` containing the CLI flags and
-values. Only `helm-project test bundle prepare ... --write` grants the write effect.
+values. A write requires `--write` on `bundle prepare` or `infrastructure apply`.
+The generated execution CLI accepts every row under both spellings.
 The generated analyst CLI accepts both the legacy column and `test` followed by
-the last column. See [examples](browser-testing.md#specification-cli).
+the last column. See [examples](browser-testing.md#execution-cli).
 
 Keep the legacy CLI entry point adapters until migration proves their expected
 inputs, outputs, and effects, including operations shared by the specification

@@ -23,7 +23,30 @@ Both return the same JSON and exit status. In a HeLm installation with
 `bddSpecification: true`, run `helm-project test specification inspect --input requirements.feature`.
 HeLm wraps the payload in `result`. Check `result.valid` for validation operations
 and `result.specReady` before handoff. Successful dispatch alone does not establish approval.
-See the [six specification routes](helm-command-catalog.md#deterministic-bdd-bindings).
+See the [command mapping](helm-command-catalog.md#deterministic-bdd-bindings).
+
+## Execution CLI
+
+For a new HeLm code project select `bddExecution: true`. This includes the specification
+operations. For a generated PAF code kit select `browser-testing` and replace
+`helm-project` below with `node .projectAgents/testing/cli.mjs`. Its existing
+single-word commands remain available.
+
+```sh
+helm-project test infrastructure audit
+helm-project test infrastructure plan
+helm-project test bundle validate --bundle bdd/approved
+helm-project test results import --registry registry.json --input test-results/results.json
+helm-project test coverage check --registry registry.json --mapping mapping.json --run run.json
+helm-project test schemas list
+```
+
+Save the reviewed plan object (HeLm response field `result`) as `plan.json`.
+Apply only after approval with `helm-project test infrastructure apply --plan plan.json --write`.
+A changed plan or conflicting fixture blocks application. Browser setup and actual
+test execution remain separate steps. Use the imported evidence object as `run.json`
+and check the coverage result's `valid` field. The local browser smoke consumes
+the validated bundle's feature and registry and checks both healthy and defective runs.
 
 A previous blueprint that explicitly selected `browser-testing` remains compatible and expands to
 all three skills without duplicate core artifacts. A legacy blueprint without `capabilityPacks`

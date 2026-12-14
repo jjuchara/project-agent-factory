@@ -277,3 +277,28 @@ test('excluded malformed requirements block an otherwise passing coverage gate',
   assert.equal(checkCoverage(registry, mapping, run).valid, false);
   assert.ok(checkCoverage(registry, mapping, run).unresolved.length > 0);
 });
+
+test('generated execution CLI preserves legacy infrastructure routes and requires the reviewed plan', async () => {
+  const root = await temp();
+  await generateKit({ root, blueprint: bp, write: true });
+  const cli = path.join(root, '.projectAgents/testing/cli.mjs');
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8' });
+  for (const [legacy, group, action] of [
+    ['audit-infra', 'infrastructure', 'audit'], ['plan-infra', 'infrastructure', 'plan'], ['schemas', 'schemas', 'list'],
+  ]) {
+    const old = run(legacy);
+    const current = run('test', group, action);
+    assert.equal(old.status, 0, old.stderr);
+    assert.equal(current.status, 0, current.stderr);
+    assert.deepEqual(JSON.parse(current.stdout), JSON.parse(old.stdout));
+  }
+  const plan = run('plan-infra');
+  await writeFile(path.join(root, 'plan.json'), plan.stdout);
+  const apply = ['test', 'infrastructure', 'apply', '--plan', 'plan.json'];
+  assert.equal(run(...apply).status, 1);
+  const applied = run(...apply, '--write');
+  assert.equal(applied.status, 0, applied.stderr);
+  assert.deepEqual(JSON.parse(applied.stdout).executed, []);
+  assert.equal(run('apply-infra', '--plan', 'plan.json', '--write').status, 1);
+  assert.equal(JSON.parse(run('plan-infra').stdout).changes.length, 0);
+});

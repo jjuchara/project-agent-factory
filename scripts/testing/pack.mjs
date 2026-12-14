@@ -16,7 +16,9 @@ export const specificationArtifacts = () => [
   managed('.projectAgents/testing/references/human-to-technical.md', asset('human-to-technical.md')),
 ];
 export const executionArtifacts = () => [
-  ...['cli.mjs', 'infra.mjs', 'results.mjs'].map((name) => managed(`.projectAgents/testing/${name}`, readFileSync(new URL(name, import.meta.url), 'utf8'))),
+  managed('.projectAgents/testing/cli.mjs', readFileSync(new URL('cli.mjs', import.meta.url), 'utf8')),
+  ...['infra.mjs', 'results.mjs', 'coverage.mjs', 'execution.mjs'].map((name) =>
+    managed(`.projectAgents/testing/${name}`, readFileSync(new URL(`../../services/test/execution/${name}`, import.meta.url), 'utf8'))),
   ...['testing-profile', 'bdd-coverage', 'bdd-run'].map((name) => managed(`.projectAgents/testing/schemas/${name}.schema.json`, asset(`${name}.schema.json`))),
   managed('.projectAgents/testing/references/bdd.md', asset('bdd-reference.md')),
   { relativePath: '.projectAgents/testing/references/infrastructure.md', content: asset('infrastructure-reference.md'), ownership: 'managed' },

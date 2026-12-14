@@ -7,7 +7,8 @@ import { projectWorktrees, resolveBinding } from './binding'
 import { createCatalog } from './catalog'
 import type { Authority } from './catalog'
 import { errorResponse, protocolVersion, sameScope, schemaVersion, validRequest } from './protocol'
-import { specificationOperations } from '../../services/test/catalog'
+import { matchExecution } from '../../services/test/execution/execution.mjs'
+import { testOperations } from '../../services/test/catalog'
 import { matchSpecification } from '../../services/test/specification/index.mjs'
 import { previewArtifactStorage } from '../../services/artifacts/storage'
 import { discover } from '../../services/agents/discovery'
@@ -85,10 +86,10 @@ async function run(args: string[]) {
     }
   }
   if (activationProvider) value = { ...(value as object), scope: binding?.scope }
-  const specification = command[0] === 'test' ? matchSpecification(command) : undefined
-  const prepareBundle = specification?.id === 'test.bundle.prepare' && specification.args.includes('--write')
+  const testing = command[0] === 'test' ? matchSpecification(command) ?? matchExecution(command) : undefined
+  const testWrite = testing && ['test.bundle.prepare', 'test.infrastructure.apply'].includes(testing.id) && testing.args.includes('--write')
   const authority: Authority = { scope: binding?.scope,
-    allowedEffects: explicitApply || activationProvider || prepareBundle ? ['read', 'write'] : ['read'], capabilities: [] }
+    allowedEffects: explicitApply || activationProvider || testWrite ? ['read', 'write'] : ['read'], capabilities: [] }
   const worktrees = () => projectWorktrees(process.cwd(), state)
   const fingerprint = (ref: string) => {
     if (!binding) return undefined
@@ -197,11 +198,11 @@ async function run(args: string[]) {
         return validateContext(packet, caller.scope, target.scope, Date.now(), fingerprint)
       },
     },
-    ...(binding?.project.services.includes('test') ? specificationOperations(binding.root,
+    ...(binding?.project.services.includes('test') ? testOperations(binding.root, binding.project.services.includes('test.execution'),
       directory => sameScope(binding?.scope, resolveBinding(directory, state)?.scope)) : []),
   ])
-  if (specification) {
-    value = { ...request(specification.id, authority.scope), input: { args: specification.args } }
+  if (testing) {
+    value = { ...request(testing.id, authority.scope), input: { args: testing.args } }
   } else if (!headless && !explicitApply && !activationProvider) {
     const operation = catalog.list(authority).find(({ route }) => route?.cli &&
       route.cli.length === command.length && route.cli.every((arg, index) => arg === command[index]))

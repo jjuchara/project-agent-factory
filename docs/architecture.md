@@ -93,6 +93,12 @@ the target repository. The bundle contains MIT-licensed Cucumber and Ajv compone
 notices. Specification bundles and normalized features are project-owned rather than generation
 state entries.
 
+The opt-in `services/test/execution` layer shares infrastructure, result import,
+input fingerprinting and coverage code between the HeLm catalog and the generated
+execution CLI. Its routes require both `test` and `test.execution`. The catalog
+keeps one shared data validation route. The existing specification module export
+of the pure coverage calculation remains available to older execution clients.
+
 The execution layer contains autonomous helpers, contracts and references under `.projectAgents/testing`.
 The separate test-infra workflow creates project-owned profile/test infrastructure only after a
 concrete preview and approval. Test specs, fixtures and evidence are outside managed factory output.
