@@ -134,3 +134,27 @@ worktree before retiring the two matching legacy paths on a disposable copy.
 It checks deactivation, conflict handling and reactivation of all four
 adapters. The [removal procedure](helm-installer.md#deactivate-a-workspace-adapter)
 only covers registrations created with local ownership evidence.
+
+## Existing-project pilot acceptance
+
+Use a private clone without a remote and a linked worktree for a reversible
+pilot. Preserve the current working changes in one copy. Before recording
+the baseline, retarget absolute provider paths in each copy to that copy's
+own bridge. Verify its provenance before loading it. Compare the migration
+preview from both worktrees and stop on any difference or conflict.
+
+Check the private backup against the inventory, project identity and
+distinct workspace identities, memory, links, file modes, and BDD
+specification parsing. Verify command discovery in fresh provider processes.
+After rollback, compare the entire preview and each workspace's tracked
+file hashes, modes and link targets with its own baseline. Verify the source
+checkout independently. A successful rehearsal leaves production registration
+retirement and permanent rollout subject to separate approval.
+
+The 2026-12-14 macOS ARM64 pilot passed on an existing analysis kit with
+two worktrees. Each exposed ten skills through Codex 0.177.4 and OpenCode
+2.4.1, with ten OpenCode commands. HeLm parsed 41 scenarios in 21 feature
+files per worktree. Claude followed the documented route with local checks.
+DSH was disabled for this kit. All 2,258 tracked paths per checkout matched
+after rollback. This run covered discovery and parsing without model turns
+or business scenario execution.
