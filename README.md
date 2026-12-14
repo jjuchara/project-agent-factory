@@ -75,6 +75,8 @@ describes preflight, blueprint approval, resumable installation and
 [offline updates with rollback and recovery](docs/helm-installer.md#update-a-pinned-installation).
 Use [the migration preview](docs/helm-legacy-migration.md#preview-a-migration)
 to inspect legacy kits across worktrees without changing them.
+[Apply and rollback](docs/helm-legacy-migration.md#apply-and-reverse-a-migration)
+require separate local approval.
 Run the bundle smoke with `npm run test:helm:bundle` on a build host with Go.
 The [Discovery and Context contract](docs/helm-context.md) covers the scoped
 export API, session discovery and managed transport verification.

@@ -147,10 +147,12 @@ function preview(root: string) {
   for (const path of [destination, bindingFile]) {
     if (inspect(path) !== 'missing') conflicts.push('occupied:' + path)
   }
-  const manifests = [bindingFile, ...['helm.lock.json', 'approved-blueprint.json', 'installation-profile.json']
+  const manifests = [bindingFile, ...['helm.lock.json', 'approved-blueprint.json', 'installation-profile.json',
+    'runtime/README.md', 'runtime/workflows/help.md', 'runtime/workflows/status.md']
     .map(file => destination + '/' + file)]
   for (const path of manifests) paths.add(path)
   const activationPaths = new Set(providers.flatMap(item => item.target))
+  if (inspect(kit + '/runtime') !== 'missing') conflicts.push('occupied:runtime')
   const workflows = json(catalogue)?.workflows
   const commands = new Set([slug, slug + '-memory', slug + '-self-learning'])
   const workflowIds: string[] = []
@@ -192,8 +194,19 @@ function preview(root: string) {
     const { status, sha256 } = byPath.get(path)!
     return { path, status, sha256 }
   })
+  // An existing single PAF bridge stays in place via the compatibility path.
+  // Do not merge, trust or execute arbitrary project configuration.
+  const config = '.opencode/opencode.jsonc'
+  let retainOpenCode = false
+  if (profile?.opencode?.enabled && inspect(config) === 'file' && inspect(kit + '/activation/opencode/index.mjs') === 'file') {
+    try {
+      const value = JSON.parse(read(config)!.bytes.toString())
+      retainOpenCode = JSON.stringify(value) === JSON.stringify({ plugins: [join(root, kit, 'activation', 'opencode')] })
+    } catch { /* Custom JSONC requires review. */ }
+  }
   const registrationPlan = providers.map(({ provider, legacy, target, settings }) => {
     for (const path of target) {
+      if (path === config && retainOpenCode) continue
       const file = byPath.get(path)!
       if (file.status !== 'missing' && file.ownership !== 'managed') conflicts.push('registration-occupied:' + path)
     }
@@ -204,6 +217,7 @@ function preview(root: string) {
     }
     const sharedPaths = target.filter(path => entries.has(path))
     const legacyPaths = [...legacy, ...sharedPaths]
+    if (provider === 'opencode' && retainOpenCode) legacyPaths.push(config)
     const expected = provider === 'codex' || provider === 'claude' || profile?.[provider]?.enabled === true
     if (expected && !legacy.some(path => byPath.get(path)?.sha256)) conflicts.push('review-custom-registration:' + provider)
     return { provider, expected, sharedPaths, legacy: evidence(legacyPaths), target: evidence(target), settings: evidence(settings),

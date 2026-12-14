@@ -147,3 +147,11 @@ Provider IDs are `codex`, `claude`, `opencode` and `dsh`.
 
 See the [installer contract](helm-installer.md#update-a-pinned-installation)
 for the launcher required by each action.
+
+## Migration writes
+
+The explicit local CLI commands `helm-project project migrate apply` and
+`helm-project project migrate rollback` accept the approved digest on stdin
+as described in the [migration procedure](helm-legacy-migration.md#apply-and-reverse-a-migration).
+The global operations `installer.migration-apply` and
+`installer.migration-rollback` have no native write route.

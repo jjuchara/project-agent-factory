@@ -6,7 +6,9 @@ binding or legacy kit, and executable candidates found on the absolute
 entries in `PATH`. Clean installation targets the main Git worktree root or
 the selected non-Git directory. Existing installations are routed to update
 or migration. Use the [read-only migration plan](helm-legacy-migration.md#preview-a-migration)
-for a legacy `.projectAgents` kit. CLI discovery reports file presence and executable access.
+for a legacy `.projectAgents` kit. An approved migration preserves the old
+path through a compatibility link and isolates new rendered files under
+`runtime/`. CLI discovery reports file presence and executable access.
 
 To prepare a manual blueprint, send `installer.analysis-preview` through the
 v1 JSON request entry point with `input: { request, blueprint }`. The request

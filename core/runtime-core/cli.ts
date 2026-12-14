@@ -18,7 +18,7 @@ import { workspaceFingerprint } from '../../services/context/files'
 import { activateProvider, activationInput, activationProviders, previewActivation } from '../../services/installer/activation'
 import { previewManualBlueprint } from '../../services/installer/analysis'
 import { installPreflight, installPreviewInput, previewInstallation } from '../../services/installer/preview'
-import { planMigration } from '../../services/installer/migration'
+import { migrate, migrationPreview } from '../../services/installer/cutover'
 import { updateProject, updateReads, updateWrites } from '../../services/installer/update'
 import { applyInstallation, installApplyInput, installPlanInput, planInstallation } from '../../services/installer/transaction'
 
@@ -45,13 +45,15 @@ async function run(args: string[]) {
   const update = args.length === 3 && args[0] === 'project' && args[1] === 'update' &&
     [...updateReads, ...updateWrites].find(action => action === args[2])
   const updateWrite = update && updateWrites.includes(update)
+  const migration = args.length === 3 && args[0] === 'project' && args[1] === 'migrate' &&
+    ['apply', 'rollback'].find(action => action === args[2])
   const explicitApply = args.length === 3 && args[0] === 'project' && args[1] === 'install' && args[2] === 'apply'
   const activationProvider = args.length === 4 && args[0] === 'project' && args[1] === 'install' &&
     args[2] === 'activate' && activationProviders.find(provider => provider === args[3])
   let value: unknown = request('core.help')
-  if (explicitApply || activationProvider || updateWrite) {
+  if (explicitApply || activationProvider || updateWrite || migration) {
     try {
-      const operation = updateWrite ? 'installer.update-' + update :
+      const operation = migration ? 'installer.migration-' + migration : updateWrite ? 'installer.update-' + update :
         explicitApply ? 'installer.apply' : 'installer.activate-' + activationProvider
       value = { ...request(operation), input: readRequest() }
     } catch {
@@ -77,7 +79,7 @@ async function run(args: string[]) {
   const bundle = launchedBundle(process.env)
   let binding: ReturnType<typeof resolveBinding>
   const state = process.env.HELM_BINDINGS_DIR ?? join(homedir(), '.helm-project', 'bindings')
-  if (!installerRequest && !installerCli && !explicitApply) {
+  if (!installerRequest && !installerCli && !explicitApply && !migration) {
     try {
       binding = resolveBinding(process.cwd(), state)
     } catch {
@@ -95,7 +97,7 @@ async function run(args: string[]) {
   const testing = command[0] === 'test' ? matchSpecification(command) ?? matchExecution(command) : undefined
   const testWrite = testing && ['test.bundle.prepare', 'test.infrastructure.apply'].includes(testing.id) && testing.args.includes('--write')
   const authority: Authority = { scope: binding?.scope,
-    allowedEffects: explicitApply || activationProvider || updateWrite || testWrite ? ['read', 'write'] : ['read'], capabilities: [] }
+    allowedEffects: explicitApply || activationProvider || updateWrite || migration || testWrite ? ['read', 'write'] : ['read'], capabilities: [] }
   const worktrees = () => projectWorktrees(process.cwd(), state)
   const fingerprint = (ref: string) => {
     if (!binding) return undefined
@@ -149,8 +151,14 @@ async function run(args: string[]) {
       id: 'installer.migration-plan', scope: 'global', effects: ['read'], input: noInput,
       route: { cli: ['project', 'migrate', 'plan'], native: 'helm_installer_migration_plan' },
       result: { type: 'object', required: ['state', 'worktrees', 'planDigest'] },
-      run: () => planMigration(process.cwd(), bundle),
+      run: () => migrationPreview(process.cwd(), state, bundle),
     },
+    ...['apply', 'rollback'].map(action => ({
+      id: 'installer.migration-' + action, scope: 'global' as const, effects: ['read', 'write'] as const,
+      input: activationInput, result: { type: 'object', required: ['state', 'planDigest'] },
+      run: (input: unknown) => migrate(process.cwd(), state, bundle, action,
+        (input as { approvedPlanDigest: string }).approvedPlanDigest),
+    })),
     {
       id: 'installer.apply', scope: 'global', effects: ['read', 'write'], input: installApplyInput,
       result: { type: 'object', required: ['files', 'planDigest', 'state', 'receiptPath'] },
@@ -223,11 +231,12 @@ async function run(args: string[]) {
       },
     },
     ...(binding?.project.services.includes('test') ? testOperations(binding.root, binding.project.services.includes('test.execution'),
-      directory => sameScope(binding?.scope, resolveBinding(directory, state)?.scope)) : []),
+      directory => sameScope(binding?.scope, resolveBinding(directory, state)?.scope),
+      binding.project.paths.legacy === '.projectAgents' ? binding.project.slug + '-helm' : undefined) : []),
   ])
   if (testing) {
     value = { ...request(testing.id, authority.scope), input: { args: testing.args } }
-  } else if (!headless && !explicitApply && !activationProvider && !updateWrite) {
+  } else if (!headless && !explicitApply && !activationProvider && !updateWrite && !migration) {
     const operation = catalog.list(authority).find(({ route }) => route?.cli &&
       route.cli.length === command.length && route.cli.every((arg, index) => arg === command[index]))
     if (!operation) return errorResponse(value, 'unknown-operation')

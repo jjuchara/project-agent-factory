@@ -90,3 +90,41 @@ read-only inspection of a disposable project. For host installation and
 recovery, follow the platform instructions in the tagged checkout using the
 same tag. Keep activation scoped and approved. Verify published-tag download
 and live installation during release acceptance.
+
+## Apply and reverse a migration
+
+Use the same verified offline launcher and binding directory throughout.
+Run the preview at the main worktree. A bundled preview includes the
+deployment paths and hashes. Review the new standalone binding, the
+compatibility link and every worktree before granting approval. Existing
+bindings, mixed BDD capabilities, a reserved legacy runtime directory or
+occupied deployment paths prevent the cutover. A config containing only the
+absolute legacy OpenCode plugin entry can remain in place.
+
+Run `helm-project project migrate apply` from the anchor with
+`{"approvedPlanDigest":"<planDigest>"}` on stdin. The local CLI rechecks
+the inventory under the binding lock, saves private copies and a journal
+under `bindings/installs`, and moves each kit to `<slug>-helm`. A relative
+directory link (a junction on Windows) keeps the original path usable.
+The anchor owns the new marker, lock, profile, blueprint and rendered
+documents under `runtime/`. Legacy files keep their paths within the kit.
+The BDD execution profile can use the compatibility link only when it
+resolves to the migrated directory. Repeating a completed plan verifies
+the recorded files. No provider is activated or retired by migration.
+
+Verify project status in each workspace, review Git changes and test fresh
+provider sessions before publishing anything. Keep the launcher and
+journal available. To reverse a completed or interrupted move, undo later
+updates and separately remove new registrations first. With explicit
+rollback approval run `helm-project project migrate rollback` with the
+original digest in the same stdin format. Changed additions or foreign
+links require manual review. The original directory, including subsequent
+user edits, moves back. Private backup copies are retained.
+
+Run `npm run test:helm:migration` with Node and Go on disposable copies.
+Supply `HELM_TEST_CODEX`, `HELM_TEST_OPENCODE` (2.4.1), and
+`HELM_TEST_DSH_NODE_MODULES` (0.2.3-alpha.2) for local native discovery.
+The smoke covers a previously loaded legacy specification module, linked
+worktrees, analysis and software kits, two renderers with the same project
+blueprint, compatibility routes and rollback. Claude uses the documented
+project skill route and local digest checks. No model submission is needed.

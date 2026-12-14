@@ -42,7 +42,7 @@ function json(value: unknown) {
   return Buffer.from(JSON.stringify(value, null, 2) + '\n')
 }
 
-function canonicalDestination(path: string): string {
+export function canonicalDestination(path: string): string {
   if (occupied(path)) {
     if (!lstatSync(path).isDirectory()) throw new Error('Unsafe binding state directory')
     return realpathSync(path)
@@ -50,7 +50,7 @@ function canonicalDestination(path: string): string {
   return join(canonicalDestination(dirname(path)), basename(path))
 }
 
-function within(root: string, path: string) {
+export function within(root: string, path: string) {
   const sub = relative(root, path)
   return !isAbsolute(sub) && sub !== '..' && !sub.startsWith('..' + sep)
 }
@@ -99,7 +99,15 @@ function transaction(cwd: string, path: string, state: string, input: PlanInput,
   const prepared = prepareInstallation(cwd, path, input.settings)
   if (bundle && input.files) throw new Error('The verified bundle supplies the renderer')
   if (!bundle && !input.files) throw new Error('Run the verified HeLm launcher to render project files')
-  const rendered = input.files ?? renderProjectKit(prepared.project)
+  return assembleInstallation(prepared, state, bundle, input.files)
+}
+
+type Prepared = ReturnType<typeof prepareInstallation>
+type Installation = Pick<Prepared, 'project' | 'binding' | 'artifacts' | 'paths' | 'conflicts' | 'jobLimit' | 'blueprintDigest'> & {
+  preflight: { root: string }, activation: { provider: string }[], analysis: unknown,
+}
+export function assembleInstallation(prepared: Installation, state: string, bundle?: BundlePin, filesOverride?: PlanInput['files']) {
+  const rendered = filesOverride ?? renderProjectKit(prepared.project)
   validateKitFiles(rendered)
   if (prepared.conflicts.length) throw new Error('Artifact storage is unavailable')
   const root = prepared.preflight.root
@@ -149,7 +157,7 @@ function transaction(cwd: string, path: string, state: string, input: PlanInput,
 export function planInstallation(cwd: string, path: string, state: string, input: unknown, bundle?: BundlePin) {
   if (!validPlan(input)) throw new Error('Invalid file plan input')
   const plan = transaction(cwd, path, state, input, bundle)
-  if (plan.prepared.preflight.bindingPresent || occupied(plan.prepared.paths.kit) ||
+  if (occupied(plan.prepared.paths.marker) || occupied(plan.prepared.paths.kit) ||
       occupied(plan.journal) || occupied(plan.receiptPath) ||
       plan.files.some(file => occupied(file.path))) throw new Error('Installation destination is occupied')
   ensureDirectories(plan.bindings, plan.journal, false)

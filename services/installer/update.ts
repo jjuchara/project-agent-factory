@@ -121,7 +121,7 @@ function load(files: Layout, approved: string): Snapshot {
 
 // An abandoned writer must not strand an interrupted transaction. Serialize
 // contenders for the same dead owner with a token-specific claim.
-function acquire(path: string) {
+export function acquire(path: string) {
   const owner = Buffer.from(encode({ pid: process.pid, token: randomUUID() }))
   if (occupied(path)) {
     const previous = read(path)

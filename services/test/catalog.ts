@@ -1,4 +1,4 @@
-import { lstatSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { runSpecification, specificationRoutes } from './specification/index.mjs'
 import { executionRoutes, executionTypes, runExecution } from './execution/execution.mjs'
@@ -8,7 +8,7 @@ import run from '../../assets/browser-testing/bdd-run.schema.json'
 
 const schemas = { 'testing-profile': profile, 'bdd-coverage': coverage, 'bdd-run': run }
 
-export function testOperations(root: string, execution: boolean, ownsDirectory: (path: string) => boolean) {
+export function testOperations(root: string, execution: boolean, ownsDirectory: (path: string) => boolean, migratedKit?: string) {
   function checkPath(target: string) {
     const suffix = relative(root, target)
     const parts = suffix.split(sep)
@@ -22,6 +22,8 @@ export function testOperations(root: string, execution: boolean, ownsDirectory: 
       cursor = join(cursor, part)
       const entry = lstatSync(cursor, { throwIfNoEntry: false })
       if (!entry) break
+      if (entry.isSymbolicLink() && profile && execution && part === '.projectAgents' && migratedKit &&
+          realpathSync(cursor) === join(root, migratedKit) && ownsDirectory(join(root, migratedKit))) continue
       if (entry.isSymbolicLink() || (entry.isDirectory() ? !ownsDirectory(cursor) : !entry.isFile())) {
         throw new Error('Invalid testing target')
       }

@@ -109,7 +109,7 @@ function checkPaths(root: string, project: Project) {
   }
 }
 
-function localRecord(root: string, commonDir: string | null, projectId: string, artifactStorage?: ArtifactStorage) {
+export function localRecord(root: string, commonDir: string | null, projectId: string, artifactStorage?: ArtifactStorage) {
   return {
     key: id(commonDir ?? root),
     scope: { projectId, workspaceId: id(projectId, commonDir, root) },

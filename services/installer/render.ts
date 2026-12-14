@@ -1,4 +1,4 @@
-type Project = { slug: string, mode: string, services: string[] }
+type Project = { slug: string, mode: string, services: string[], paths?: Record<string, string> }
 
 export function renderProjectKit(project: Project) {
   const { slug, mode, services } = project
@@ -25,5 +25,5 @@ export function renderProjectKit(project: Project) {
       'Report the project and workspace identities and artifact write scope from the response.',
       '',
     ].join('\n') },
-  ]
+  ].map(file => project.paths?.legacy ? { ...file, path: 'runtime/' + file.path } : file)
 }
