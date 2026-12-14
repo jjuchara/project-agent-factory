@@ -1,8 +1,8 @@
 ## Project knowledge
 
-- **The single source of truth is the Project Agent Factory documentation in Obsidian**: [Project Agent Factory](</Users/jjuchara/Documents/MySecondBrain/4. Archives/Projects/Project Agent Factory/00. Project Agent Factory.md>). Open it with [Project Agent Factory](obsidian://open?vault=MySecondBrain&file=4.%20Archives%2FProjects%2FProject%20Agent%20Factory%2F00.%20Project%20Agent%20Factory.md). Product thinking, planning, decisions, design, manual evidence, and roadmap are maintained there in Russian.
+- **The single source of truth is the Project Agent Factory documentation in Obsidian**: [Project Agent Factory](</Users/jjuchara/Documents/MySecondBrain/1. Projects/Project Agent Factory/00. Project Agent Factory.md>). Open it with [Project Agent Factory](obsidian://open?vault=MySecondBrain&file=1.%20Projects%2FProject%20Agent%20Factory%2F00.%20Project%20Agent%20Factory.md). Product thinking, planning, decisions, design, manual evidence, and roadmap are maintained there in Russian.
 - **This Git repository stores code-adjacent English contracts** required to use, maintain, verify, and release the plugin: README, architecture and security documentation, schemas, tests, LICENSE, and contributor instructions. Do not mirror speculative product work from the second brain here.
-- Read the main Project Agent Factory note and relevant files under `4. Archives/Projects/Project Agent Factory/` before planning substantial work.
+- Read the main Project Agent Factory note and relevant files under `1. Projects/Project Agent Factory/` before planning substantial work.
 - After meaningful code or behavior changes, update the affected Russian Obsidian documents first and refresh affected English repository contracts when the change is user-visible.
 
 ## Current state
@@ -31,3 +31,66 @@ Do not create or amend a commit until implementation and documentation are synch
 5. Commit code and required documentation together. A code-only commit is allowed only after an explicit conclusion that none of the documentation categories are affected.
 
 Post-release evidence that did not exist at release-commit time may be recorded in a follow-up docs-only commit.
+
+<!-- bv-agent-instructions-v1 -->
+
+---
+
+## Beads Workflow Integration
+
+This project uses [beads_viewer](https://github.com/Dicklesworthstone/beads_viewer) for issue tracking. Issues are stored in `.beads/` and tracked in git.
+
+### Essential Commands
+
+```bash
+# View issues (launches TUI - avoid in automated sessions)
+bv
+
+# CLI commands for agents (use these instead)
+bd ready              # Show issues ready to work (no blockers)
+bd list --status=open # All open issues
+bd show <id>          # Full issue details with dependencies
+bd create --title="..." --type=task --priority=2
+bd update <id> --status=in_progress
+bd close <id> --reason="Completed"
+bd close <id1> <id2>  # Close multiple issues at once
+bd sync               # Commit and push changes
+```
+
+### Workflow Pattern
+
+1. **Start**: Run `bd ready` to find actionable work
+2. **Claim**: Use `bd update <id> --status=in_progress`
+3. **Work**: Implement the task
+4. **Complete**: Use `bd close <id>`
+5. **Sync**: Always run `bd sync` at session end
+
+### Key Concepts
+
+- **Dependencies**: Issues can block other issues. `bd ready` shows only unblocked work.
+- **Priority**: P0=critical, P1=high, P2=medium, P3=low, P4=backlog (use numbers, not words)
+- **Types**: task, bug, feature, epic, question, docs
+- **Blocking**: `bd dep add <issue> <depends-on>` to add dependencies
+
+### Session Protocol
+
+**Before ending any session, run this checklist:**
+
+```bash
+git status              # Check what changed
+git add <files>         # Stage code changes
+bd sync                 # Commit beads changes
+git commit -m "..."     # Commit code
+bd sync                 # Commit any new beads changes
+git push                # Push to remote
+```
+
+### Best Practices
+
+- Check `bd ready` at session start to find available work
+- Update status as you work (in_progress → closed)
+- Create new issues with `bd create` when you discover tasks
+- Use descriptive titles and set appropriate priority/type
+- Always `bd sync` before ending session
+
+<!-- end-bv-agent-instructions -->
