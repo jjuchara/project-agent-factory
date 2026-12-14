@@ -79,8 +79,12 @@ No packages are installed by the smoke. It writes fixtures/evidence only under t
 directory, mounts real Cordis registries, sessions, presets and tool execution, checks source
 locators, help/status/learn discovery, workspace isolation and role denials, and calls the native
 CLI with `web --dump-config --patch`. It also checks unload, removal, inert reload and disconnect.
-It invokes no model, web server, authentication or MCP; conversational init/update acceptance
-and live integrations remain unverified. Windows/Linux smoke remains unverified.
+The default run uses a local fixture adapter to exercise one-time write approval,
+independent child jobs, message isolation, cancellation and activation revocation.
+Leave `DSH_LIVE_CREDENTIALS_FILE` unset for this run. Only for a separately approved
+live check, set it to the path of a DSH credential store. This adds a network request
+to DeepSeek Official using `deepseek-flash` and verifies the correlated child result.
+Neither mode starts a web server or MCP, or exercises conversational init/update.
 
 2026-11-27: native smoke passed on dsh 0.2.3-alpha.2 / Node 24.22.3. Temporary evidence:
 `paf-dsh-smoke-ho7EQD/report.json` and `dump-config.txt`. The final smoke also verifies that

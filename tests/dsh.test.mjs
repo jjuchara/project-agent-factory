@@ -93,7 +93,7 @@ test('overlay bootstrap is explicit, idempotent and refuses modified or symlinke
   await assert.rejects(bootstrap({ ...options, write: true }), /conflict/);
   await assert.rejects(bootstrap({ ...options, write: true, disable: true }), /conflict/);
   const link = path.join(root, 'link');
-  await symlink(options.directory, link);
+  await symlink(options.directory, link, process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(bootstrap({ ...options, directory: link }), /Symlink/);
   assert.throws(() => bootstrapFlags(['--check', '--write']), /Choose/);
   assert.throws(() => bootstrapFlags(['--directory']), /Unknown/);
@@ -105,8 +105,11 @@ test('skills and context use the effective workspace and reload project memory',
   const outside = await temporary(t);
   await mkdir(path.join(root, 'nested/.git'), { recursive: true });
   await mkdir(path.join(root, 'subdir'));
-  await symlink(outside, path.join(root, 'escape'));
-  await writeFile(path.join(root, 'memory.md'), 'Initial memory');
+  await symlink(outside, path.join(root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
+  const memoryDirectory = path.join(root, 'memory');
+  const memory = path.join(memoryDirectory, 'memory.md');
+  await mkdir(memoryDirectory);
+  await writeFile(memory, 'Initial memory');
   const skill = path.join(root, 'SKILL.md');
   await writeFile(skill, '---\nname: example-help\ndescription: Help\n---\nHelp body');
   let provider;
@@ -115,7 +118,7 @@ test('skills and context use the effective workspace and reload project memory',
     tools: {}, workingDirectory: { get: (session) => session.directory },
     systemPrompt: { context: (definition) => { context = definition; } } };
   createPlugin({ id: 'example', root, skills: [{ id: 'example-help', description: 'Help', path: skill }],
-    contextFiles: ['memory.md'], learn: 'example-learn' }).apply(ctx);
+    contextFiles: ['memory/memory.md'], learn: 'example-learn' }).apply(ctx);
   assert.equal(provider.list({ cwd: path.join(root, 'subdir') }).length, 1);
   for (const directory of [undefined, outside, path.join(root, 'escape'), path.join(root, 'nested')]) {
     assert.deepEqual(provider.list({ cwd: directory }), []);
@@ -126,11 +129,16 @@ test('skills and context use the effective workspace and reload project memory',
   assert.equal(provider.get(candidate, { cwd: outside }), undefined);
   const request = { agent: { session: { directory: root } } };
   assert.match(context.text(request), /Initial memory/);
-  await writeFile(path.join(root, 'memory.md'), 'Updated memory');
+  await writeFile(memory, 'Updated memory');
   assert.match(context.text(request), /Updated memory/);
-  await rm(path.join(root, 'memory.md'));
+  await rm(memory);
   await writeFile(path.join(outside, 'memory.md'), 'Outside');
-  await symlink(path.join(outside, 'memory.md'), path.join(root, 'memory.md'));
+  if (process.platform === 'win32') {
+    await rm(memoryDirectory, { recursive: true });
+    await symlink(outside, memoryDirectory, 'junction');
+  } else {
+    await symlink(path.join(outside, 'memory.md'), memory, 'file');
+  }
   assert.throws(() => context.text(request), /escapes project/);
   assert.equal(ownsDirectory(root, path.join(root, 'nested')), false);
 });
@@ -201,7 +209,7 @@ test('factory dsh skills preserve original resource paths and their CLI locator'
   const skills = provider.list();
   assert.equal(skills.length, 4);
   for (const skill of skills) {
-    assert.ok(skill.path.endsWith(`/skills/${skill.name}/SKILL.md`));
+    assert.ok(skill.path.endsWith(path.sep + path.join('skills', skill.name, 'SKILL.md')));
     await access(path.resolve(skill.resourceBase.path, '../../scripts/project-agents.mjs'));
   }
 });
