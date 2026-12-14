@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -260,18 +260,22 @@ test('generates and validates an autonomous project kit', async () => {
 });
 
 test('pins Claude local-scope installation to the generated project root', async () => {
-  const root = await temporaryProject();
+  const root = path.join(await temporaryProject(), 'Проект Claude & QA % !');
   const outside = await temporaryProject();
+  await mkdir(root);
   await generateKit({ root, blueprint: blueprint(), write: true });
 
   const fakeBin = path.join(outside, 'bin');
   const fakeClaude = path.join(fakeBin, 'claude');
-  const fakeClaudeScript = path.join(fakeBin, 'claude.mjs');
-  const fakeClaudeCmd = path.join(fakeBin, 'claude.cmd');
+  const fakeClaudeScript = path.join(fakeBin, 'claude.cjs');
+  const windows = process.platform === 'win32';
   const logPath = path.join(outside, 'claude-calls.jsonl');
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(fakeClaudeScript, `import { appendFileSync } from 'node:fs';
-const args = process.argv.slice(2);
+  await writeFile(fakeClaudeScript, `const { appendFileSync } = require('node:fs');
+const path = require('node:path');
+if (process.platform !== 'win32' || path.basename(process.execPath).toLowerCase() === 'claude.exe') {
+const args = process.platform === 'win32' ? process.argv.slice(1) : process.argv.slice(2);
+if (process.platform === 'win32') args[0] = path.basename(args[0]);
 appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ cwd: process.cwd(), args }) + '\\n');
 if (args.join(' ') === 'plugin marketplace list --json') process.stdout.write('[]\\n');
 if (args.join(' ') === 'plugin list --json') process.stdout.write(JSON.stringify([
@@ -287,10 +291,16 @@ if (args.join(' ') === 'plugin list --json') process.stdout.write(JSON.stringify
     projectPath: process.cwd(),
   },
 ]) + '\\n');
+if (process.platform === 'win32') process.exit(0);
+}
 `, 'utf8');
-  await writeFile(fakeClaude, `#!/bin/sh\nexec "${process.execPath}" "${fakeClaudeScript}" "$@"\n`, 'utf8');
-  await chmod(fakeClaude, 0o755);
-  await writeFile(fakeClaudeCmd, `@"${process.execPath}" "${fakeClaudeScript}" %*\r\n`, 'utf8');
+  if (windows) {
+    // Use a real native child process. The preload records the CLI argv before Node loads a script.
+    await copyFile(process.execPath, fakeClaude + '.exe');
+  } else {
+    await writeFile(fakeClaude, `#!/bin/sh\nexec "${process.execPath}" "${fakeClaudeScript}" "$@"\n`, 'utf8');
+    await chmod(fakeClaude, 0o755);
+  }
 
   const bootstrapPath = path.join(root, '.projectAgents/scripts/claude-plugin-init.mjs');
   const expectedRoot = await realpath(root);
@@ -300,6 +310,7 @@ if (args.join(' ') === 'plugin list --json') process.stdout.write(JSON.stringify
     FAKE_CLAUDE_LOG: logPath,
     FAKE_CLAUDE_PLUGIN_ID: 'evidence-workspace-claude-plugin@evidence-workspace',
   };
+  if (windows) env.NODE_OPTIONS = `--require "${fakeClaudeScript.split(path.sep).join('/')}"`;
   const checkResult = spawnSync(process.execPath, [bootstrapPath, '--check'], {
     cwd: outside,
     encoding: 'utf8',
@@ -324,7 +335,8 @@ if (args.join(' ') === 'plugin list --json') process.stdout.write(JSON.stringify
   const calls = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
   assert.ok(calls.length >= 5);
   assert.ok(calls.every((call) => call.cwd === expectedRoot));
-  assert.ok(calls.some((call) => call.args.join(' ') === `plugin marketplace add ${path.join(expectedRoot, '.projectAgents')} --scope local`));
+  assert.deepEqual(calls.find((call) => call.args[1] === 'marketplace' && call.args[2] === 'add')?.args,
+    ['plugin', 'marketplace', 'add', path.join(expectedRoot, '.projectAgents'), '--scope', 'local']);
   assert.ok(calls.some((call) => call.args.join(' ') === 'plugin install evidence-workspace-claude-plugin@evidence-workspace --scope local'));
   assert.ok(calls.every((call) => {
     const mutatesMarketplace = call.args[1] === 'marketplace' && call.args[2] === 'add';

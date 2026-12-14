@@ -45,6 +45,8 @@ missing marketplace is added with `--scope local`, and the generated plugin is a
 that local scope even when the bootstrap is invoked by absolute path from another directory. An
 older installation of the same plugin at user or project scope is reported and removed only as a
 separately approved migration action.
+On Windows the bootstrap invokes the native `claude.exe` on PATH. It passes
+arguments directly so project paths with spaces or shell characters reach the CLI intact.
 
 Lifecycle hooks are Node.js modules invoked with `node`, rather than shell scripts. The Codex hook
 command walks upward from the session working directory to find `.projectAgents`, so it also works
@@ -131,6 +133,9 @@ JSONC bootstrap. Bootstrap adds one package entry in `.opencode/opencode.json(c)
 `<slug>/<logical-agent-id>`. Linking a directory allows role additions/removal to follow managed
 updates without rewriting activation. JSONC edits preserve unrelated bytes and comments. Conflicts
 stop before mutations. Activation updates use explicit check/write, independently of kit generation.
+Windows uses an NTFS junction with an absolute target. Unix platforms use a relative
+directory symlink. Disconnect the activation before moving a Windows checkout, then
+reactivate it at the new location.
 
 Managed removal uses the existing generation-state hash checks, retaining activation seeds and
 project knowledge. A bridge whose runtime was removed returns without registering capabilities;

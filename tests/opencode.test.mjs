@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, symlink, access, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, symlink, access, readdir, realpath, rm, lstat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -153,8 +153,34 @@ test('bootstrap preserves JSONC and unrelated entries, is idempotent, rejects co
   await assert.rejects(bootstrap(options), /Both JSON and JSONC/);
   const other = await temporary();
   const link = path.join(other, 'link');
-  await symlink(directory, link);
+  await symlink(directory, link, process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(bootstrap({ ...options, configDirectory: link }), /Symlink/);
+});
+
+test('agent-directory activation is repeatable and removes only its owned link', async () => {
+  const root = await temporary();
+  const configDirectory = path.join(root, '.opencode');
+  const source = path.join(root, 'kit with spaces é', 'agents');
+  const options = { configDirectory, pluginDirectory: path.join(root, 'plugin'),
+    agents: { namespace: 'example', source }, write: true };
+  await mkdir(source, { recursive: true });
+  const { links: [link], config } = await bootstrap(options);
+  assert.equal(link.action, 'create');
+  assert.equal(await realpath(link.path), await realpath(source));
+  assert.equal((await bootstrap(options)).links[0].action, 'unchanged');
+
+  await rm(source, { recursive: true });
+  assert.equal((await bootstrap({ ...options, disable: true })).links[0].action, 'delete');
+  await assert.rejects(lstat(link.path), { code: 'ENOENT' });
+  assert.deepEqual(parseJsonc(await readFile(config, 'utf8')).value.plugins, []);
+
+  const foreign = await temporary();
+  await symlink(foreign, link.path, process.platform === 'win32' ? 'junction' : 'dir');
+  const before = await readFile(config, 'utf8');
+  await assert.rejects(bootstrap(options), /Agent activation conflict/);
+  await assert.rejects(bootstrap({ ...options, disable: true }), /Agent activation conflict/);
+  assert.equal(await readFile(config, 'utf8'), before);
+  assert.equal(await realpath(link.path), await realpath(foreign));
 });
 
 test('runtime attaches the matching skill, preserves prompt attachments and isolates every session', async () => {
@@ -162,7 +188,7 @@ test('runtime attaches the matching skill, preserves prompt attachments and isol
   await mkdir(path.join(root, 'packages/client'), { recursive: true });
   await mkdir(path.join(root, 'nested/.git'), { recursive: true });
   const outside = await temporary();
-  await symlink(outside, path.join(root, 'external'));
+  await symlink(outside, path.join(root, 'external'), process.platform === 'win32' ? 'junction' : 'dir');
   await writeFile(path.join(root, 'rules.md'), 'Project rules');
   await writeFile(path.join(root, 'memory.md'), 'Durable memory');
   await writeFile(path.join(root, 'SKILL.md'), '---\nname: example-help\ndescription: Help\n---\nHelp content');
@@ -202,7 +228,7 @@ test('factory retains original skill source paths and browser audit reports V2 c
   await factory.setup({ app: { version: '2.4.1' }, skill: { transform: async (fn) => fn({ get: () => undefined, add: (s) => skills.push(s) }) }, command: { transform: async (fn) => fn({ add: (c) => commands.push(c) }) } });
   assert.equal(skills.length, 4);
   assert.equal(commands.length, 4);
-  for (const skill of skills) assert.ok(skill.path.endsWith(`/skills/${skill.id}/SKILL.md`));
+  for (const skill of skills) assert.ok(skill.path.endsWith(path.sep + path.join('skills', skill.id, 'SKILL.md')));
   const root = await temporary();
   await writeFile(path.join(root, 'opencode.jsonc'), '// do not execute\n{}');
   const audit = await auditInfrastructure(root);

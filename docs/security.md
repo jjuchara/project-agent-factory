@@ -82,7 +82,9 @@ need their own explicit approval after bootstrap `--check`. `--write` edits only
 and the kit's agent-directory link. It rejects ambiguous JSON/JSONC pairs, duplicate top-level keys,
 V1 config fields, owned entries with options, and foreign links/directories at the activation path.
 Comments and unrelated settings are retained. Config paths cannot traverse user-created symlinks;
-macOS system `/tmp` and `/var` aliases are allowed. Atomicity is per file, not a filesystem-wide
+Windows junctions are subject to the same guard. The activation uses an NTFS junction for its
+owned agent-directory link and checks the stored target before removal, including when the
+target has been removed. macOS system `/tmp` and `/var` aliases are allowed. Atomicity is per file, not a filesystem-wide
 transaction; inspect any partial filesystem failure before retrying.
 
 Every generated OpenCode role starts with a deny-all permission rule. Declared `read` permits read;

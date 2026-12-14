@@ -304,6 +304,9 @@ local scope не удаляет старую копию того же plugin в 
 сначала найти через `claude plugin list --json`, затем удалить отдельно с точным `--scope` только
 после подтверждения.
 
+В Windows bootstrap запускает нативный `claude.exe` из PATH. Аргументы передаются
+напрямую, включая пути проекта с пробелами и не-ASCII символами.
+
 После активации adapter:
 
 1. Изучите lifecycle hooks проекта и доверяйте им, только если их содержимое приемлемо.
@@ -375,8 +378,9 @@ After separate activation approval, run the same command with `--write`. It regi
 project-owned bridge in `.opencode/opencode.json(c)` and links `.opencode/agents/<slug>` to managed
 agent definitions. Review executable runtime and role permissions first. Conflicting agent
 namespaces, ambiguous JSON/JSONC files and plugin options stop bootstrap. Resolve conflicts
-explicitly and preserve unrelated settings. Windows requires permission to create directory
-symlinks; Windows/Linux live smoke has not been performed.
+explicitly and preserve unrelated settings. Windows activation uses an NTFS junction with
+an absolute target. Disconnect the activation before moving the checkout and reactivate it
+at the new location. On macOS and Linux, activation uses a relative directory symlink.
 
 Open a fresh OpenCode session in the project or an ordinary nested directory. Check
 `/<slug>-help`, `/<slug>-status`, `/<slug>-learn` and agent IDs `<slug>/<logical-agent-id>`.

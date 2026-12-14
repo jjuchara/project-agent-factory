@@ -117,18 +117,19 @@ async function safeDirectory(target) {
 
 export async function bootstrap({ configDirectory, pluginDirectory, agents, write = false, disable = false }) {
   const directory = path.resolve(configDirectory);
-  await safeDirectory(directory);
   const candidates = [path.join(directory, 'opencode.json'), path.join(directory, 'opencode.jsonc')];
+  await Promise.all(candidates.map(safeDirectory));
   const contents = await Promise.all(candidates.map(optional));
   if (contents.every((item) => item !== null)) throw new Error('Both JSON and JSONC configs exist; resolve precedence explicitly');
   const index = contents[0] !== null ? 0 : 1;
   const file = candidates[index];
-  await safeDirectory(file);
   const before = contents[index];
   if (agents) {
     // A native config definition with the same ID would merge into the linked role.
     const rootDirectory = path.dirname(directory);
-    const relevant = [before, ...await Promise.all(['opencode.json', 'opencode.jsonc'].map((name) => optional(path.join(rootDirectory, name))))];
+    const rootConfigs = ['opencode.json', 'opencode.jsonc'].map((name) => path.join(rootDirectory, name));
+    await Promise.all(rootConfigs.map(safeDirectory));
+    const relevant = [before, ...await Promise.all(rootConfigs.map(optional))];
     for (const text of relevant.filter((item) => item !== null)) {
       const { value } = parseJsonc(text);
       if (Object.keys(value.agents ?? {}).some((id) => id.startsWith(agents.namespace + '/'))) {
@@ -143,14 +144,25 @@ export async function bootstrap({ configDirectory, pluginDirectory, agents, writ
   const after = editPlugins(before ?? '{\n}\n', entry, disable, directory);
   parseJsonc(after);
   const links = [];
+  const windows = process.platform === 'win32';
   if (agents) {
     const destination = path.join(directory, 'agents', agents.namespace);
-    await safeDirectory(path.dirname(destination));
-    const expected = path.relative(path.dirname(destination), agents.source);
+    const parent = path.dirname(destination);
+    const source = path.resolve(agents.source);
+    await safeDirectory(parent);
+    if (!disable) await safeDirectory(source);
+    const expected = windows ? source : path.relative(parent, source);
     let existing;
     try {
       const info = await lstat(destination);
-      if (!info.isSymbolicLink() || await readlink(destination) !== expected) throw new Error(`Agent activation conflict: ${destination}`);
+      if (!info.isSymbolicLink()) throw new Error(`Agent activation conflict: ${destination}`);
+      const target = await readlink(destination);
+      // Windows readlink may return a namespaced absolute target. Compare the stored
+      // target without following it so an owned link can be removed after kit removal.
+      const owned = windows
+        ? path.toNamespacedPath(path.resolve(parent, target)) === path.toNamespacedPath(source)
+        : target === expected;
+      if (!owned) throw new Error(`Agent activation conflict: ${destination}`);
       existing = true;
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
     links.push({ path: destination, target: expected, action: disable ? existing ? 'delete' : 'unchanged' : existing ? 'unchanged' : 'create' });
@@ -168,7 +180,7 @@ export async function bootstrap({ configDirectory, pluginDirectory, agents, writ
     if (link.action === 'delete') await unlink(link.path);
     if (link.action === 'create') {
       await mkdir(path.dirname(link.path), { recursive: true });
-      await symlink(link.target, link.path, 'dir');
+      await symlink(link.target, link.path, windows ? 'junction' : 'dir');
     }
   }
   return report;

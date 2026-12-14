@@ -852,13 +852,17 @@ const PLUGIN_NAME = ${JSON.stringify(pluginName)};
 const PLUGIN_ID = ${JSON.stringify(`${pluginName}@${marketplaceName}`)};
 const PLUGIN_ROOT = path.join(MARKETPLACE_ROOT, 'plugins', PLUGIN_NAME);
 const checkOnly = process.argv.includes('--check');
+const executable = process.platform === 'win32' ? 'claude.exe' : 'claude';
 
 const run = (args, capture = false) => {
-  const result = spawnSync('claude', args, {
+  const result = spawnSync(executable, args, {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     stdio: capture ? 'pipe' : 'inherit',
   });
+  if (result.error?.code === 'ENOENT' && process.platform === 'win32') {
+    throw new Error('Claude Code executable claude.exe was not found. Add the native CLI to PATH.');
+  }
   if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || 'Claude command failed');
   return result.stdout?.trim() || '';
 };
