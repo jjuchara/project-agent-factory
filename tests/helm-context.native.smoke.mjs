@@ -9,6 +9,10 @@ import { createRequire } from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
 import { buildSync } from 'esbuild'
 
+import { nativeTimeouts } from './helm-native-timeouts.mjs'
+
+const limits = nativeTimeouts(process.env.HELM_ACCEPT_EMULATED)
+if (process.env.HELM_ACCEPT_EMULATED === '1') console.log('HeLm native smoke: emulated x86-64 timing enabled')
 const [codex, opencode, configuredOpenCode] = process.argv.slice(2)
 const liveCross = Boolean(configuredOpenCode)
 const liveCodex = opencode === '--live-codex' || liveCross
@@ -100,8 +104,8 @@ try {
   }
   const selectedEnv = liveCodex ? { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: root,
     ...(process.env.CODEX_HOME ? { CODEX_HOME: process.env.CODEX_HOME } : {}) } : env
-  const spin = async (check, name) => {
-    for (let attempt = 0; attempt < (liveCodex ? 900 : 100); attempt++) {
+  const spin = async (check, name, attempts = liveCodex ? 900 : 100) => {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const result = check()
       if (result) return result
       await delay(50)
@@ -335,7 +339,7 @@ try {
       const base = startup.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
       const password = startup.match(/server password (\S+)/)?.[1]
       return base && password && [base, password]
-    }, 'OpenCode startup'), deadline(8000, 'OpenCode startup timed out')])
+    }, 'OpenCode startup', limits.startupAttempts), deadline(limits.startupMs, 'OpenCode startup timed out')])
     const authorization = 'Basic ' + Buffer.from('opencode:' + password).toString('base64')
     if (liveCross) {
       let credential
@@ -356,7 +360,7 @@ try {
     const native = async (path, method = 'GET', body) => {
       const response = await fetch(new URL('/api/' + path, base), {
         method, headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(5000),
+        body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(limits.requestMs(path, method)),
       })
       if (response.status === 204) return
       assert.ok(response.ok, path + ': ' + response.status)

@@ -20,6 +20,13 @@ guest OS build, virtual CPU configuration and memory. Running an x64 binary
 inside an ARM64 guest does not qualify the x86-64 OS. Keep all required
 environments and checks. Record emulator limitations as blockers.
 
+For a full-system emulator, set `HELM_ACCEPT_EMULATED=1` when running
+`tests/helm-context.native.smoke.mjs`. The smoke logs this setting and allows
+120 seconds for OpenCode startup and separately for each `POST session`.
+Other HTTP calls retain their five-second limit. Delivery, cancellation,
+receipts and runtime adapters are unchanged. Record the guest configuration
+separately since the flag does not detect the host architecture.
+
 ## Required release environments
 
 | OS | Terminal | Herdr | VS Code | Native DSH |
