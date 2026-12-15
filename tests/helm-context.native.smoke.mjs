@@ -131,7 +131,7 @@ try {
       const id = ++requestId
       const reply = new Promise((resolve, reject) => requests.set(id, { resolve, reject }))
       send(JSON.stringify({ method, params, id }))
-      return Promise.race([reply, deadline(10_000, 'Codex RPC timed out: ' + method)]).finally(() => requests.delete(id))
+      return Promise.race([reply, deadline(limits.rpcMs(method), 'Codex RPC timed out: ' + method)]).finally(() => requests.delete(id))
     }
     await rpc('initialize', { clientInfo: { name: 'helm-test', version: '1.0' } })
     send('{"method":"initialized"}')
