@@ -6,15 +6,15 @@ test('native smoke keeps ordinary setup deadlines unless explicitly emulated', (
   for (const flag of [undefined, '0', 'true']) {
     const limits = nativeTimeouts(flag)
     assert.equal(limits.startupMs, 8000)
-    assert.equal(limits.startupAttempts, undefined)
+    assert.equal(limits.setupAttempts, undefined)
     assert.equal(limits.requestMs('session', 'POST'), 5000)
   }
 })
 
-test('emulation extends only OpenCode startup and session creation', () => {
+test('emulation extends setup polling and only the session creation HTTP request', () => {
   const limits = nativeTimeouts('1')
   assert.equal(limits.startupMs, 120_000)
-  assert.equal(limits.startupAttempts * 50, limits.startupMs)
+  assert.equal(limits.setupAttempts * 50, limits.startupMs)
   assert.equal(limits.requestMs('session', 'POST'), 120_000)
   assert.equal(limits.requestMs('session', 'GET'), 5000)
   assert.equal(limits.requestMs('session/id/prompt_async', 'POST'), 5000)

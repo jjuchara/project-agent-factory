@@ -3,7 +3,7 @@ export function nativeTimeouts(flag) {
   const emulated = flag === '1'
   return {
     startupMs: emulated ? 120_000 : 8000,
-    startupAttempts: emulated ? 2400 : undefined,
+    setupAttempts: emulated ? 2400 : undefined,
     requestMs: (path, method) => emulated && path === 'session' && method === 'POST' ? 120_000 : 5000,
   }
 }

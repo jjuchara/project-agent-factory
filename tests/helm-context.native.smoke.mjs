@@ -245,7 +245,7 @@ try {
       }],
     })
     await spin(() => events.some(event => event.method === 'turn/completed' &&
-      event.params.threadId === thread.id && event.params.turn.id === turn.id), 'Codex warmup')
+      event.params.threadId === thread.id && event.params.turn.id === turn.id), 'Codex warmup', limits.setupAttempts)
     codexRows.push({
       root: directory, endpointId: 'codex-' + index, version: '0.174.0', expiresAt: Date.now() + 120_000,
       effects: ['delivery'], capabilities: ['context.receive'],
@@ -339,7 +339,7 @@ try {
       const base = startup.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
       const password = startup.match(/server password (\S+)/)?.[1]
       return base && password && [base, password]
-    }, 'OpenCode startup', limits.startupAttempts), deadline(limits.startupMs, 'OpenCode startup timed out')])
+    }, 'OpenCode startup', limits.setupAttempts), deadline(limits.startupMs, 'OpenCode startup timed out')])
     const authorization = 'Basic ' + Buffer.from('opencode:' + password).toString('base64')
     if (liveCross) {
       let credential
