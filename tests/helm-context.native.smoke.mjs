@@ -367,7 +367,7 @@ try {
       const data = await response.json()
       return data.session ?? data.data ?? data
     }
-    if (verifyJobs && liveCross) {
+    if (verifyJobs) {
       const rules = [{ action: '*', resource: '*', effect: 'deny' },
         { action: 'read', resource: '*', effect: 'allow' }]
       const readOnly = await native('session', 'POST', { title: 'HeLm permission probe',
@@ -384,6 +384,18 @@ try {
       assert.equal((await native('session/' + child.id)).parentID, readOnly.id)
       assert.equal((await native('session/' + child.id)).location.directory, appDir)
       await native(target, 'DELETE')
+      const writer = await native('session', 'POST', { title: 'HeLm scoped edit probe',
+        location: { directory: appDir }, permissions: [...rules, { action: 'edit', resource: 'approved.txt', effect: 'allow' }] })
+      for (const resource of ['approved.txt', 'other.txt']) {
+        const reply = await native('session/' + writer.id + '/permission', 'POST', {
+          action: 'edit', resources: [resource], save: [resource],
+        })
+        assert.equal(reply.effect, resource === 'approved.txt' ? 'allow' : 'deny', JSON.stringify(reply))
+      }
+      await native('session/' + writer.id, 'DELETE')
+      console.log('OpenCode native permissions: read only, child identity and single-resource edit policy passed')
+    }
+    if (verifyJobs && liveCross) {
       let cancelSession
       let interrupted = false
       const route = openCodeJobRoute(async (path, method, body) => {
