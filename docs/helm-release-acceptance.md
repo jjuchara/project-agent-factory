@@ -24,7 +24,7 @@ For a full-system emulator, set `HELM_ACCEPT_EMULATED=1` when running
 `tests/helm-context.native.smoke.mjs`. The smoke logs this setting and allows
 120 seconds each for OpenCode startup, session creation (`POST session`)
 and explicit model startup (`POST session/:id/prompt`) after queue acknowledgement.
-Codex `initialize` gets 120 seconds. Other RPCs keep their ten-second limit.
+Codex `initialize` and `thread/start` each get 120 seconds. Other RPCs keep their ten-second limit.
 Codex warmup turns also get 2400 polling attempts at 50 ms intervals.
 Other HTTP calls retain their five-second limit. Delivery, cancellation,
 receipts and runtime adapters are unchanged. Record the guest configuration

@@ -6,6 +6,7 @@ test('native smoke keeps ordinary setup deadlines unless explicitly emulated', (
   for (const flag of [undefined, '0', 'true']) {
     const limits = nativeTimeouts(flag)
     assert.equal(limits.rpcMs('initialize'), 10_000)
+    assert.equal(limits.rpcMs('thread/start'), 10_000)
     assert.equal(limits.requestMs('session/id/prompt', 'POST'), 5000)
     assert.equal(limits.startupMs, 8000)
     assert.equal(limits.setupAttempts, undefined)
@@ -16,6 +17,7 @@ test('native smoke keeps ordinary setup deadlines unless explicitly emulated', (
 test('emulation extends setup polling and session creation and explicit model startup', () => {
   const limits = nativeTimeouts('1')
   assert.equal(limits.rpcMs('initialize'), 120_000)
+  assert.equal(limits.rpcMs('thread/start'), 120_000)
   assert.equal(limits.rpcMs('turn/start'), 10_000)
   assert.equal(limits.startupMs, 120_000)
   assert.equal(limits.setupAttempts * 50, limits.startupMs)
