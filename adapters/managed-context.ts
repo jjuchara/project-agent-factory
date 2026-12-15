@@ -34,10 +34,15 @@ export function managedContextAdapter(
     async send(endpoint, deliveryId, packet, signal) {
       const live = await resolve(endpoint, signal)
       if (!live || Date.now() >= packet.draft.expiresAt || realpathSync(live.cwd) !== realpathSync(endpoint.cwd) ||
-          live.state !== endpoint.state || live.activeTurnId !== endpoint.activeTurnId ||
-          !live.effects.includes('delivery') || !live.capabilities.includes('context.receive') ||
-          (live.state === 'busy' && !live.capabilities.includes(
-            live.activeTurnId ? 'context.steer' : 'context.queue'))) {
+          !live.effects.includes('delivery') || !live.capabilities.includes('context.receive')) {
+        return { deliveryId, status: 'rejected' }
+      }
+      if (live.state !== endpoint.state || live.activeTurnId !== endpoint.activeTurnId) {
+        const reason = endpoint.state === 'idle' && live.state === 'busy' ? 'busy' : 'stale-turn'
+        return { deliveryId, status: 'rejected', reason }
+      }
+      if (live.state === 'busy' && !live.capabilities.includes(
+        live.activeTurnId ? 'context.steer' : 'context.queue')) {
         return { deliveryId, status: 'rejected' }
       }
       signal.throwIfAborted()

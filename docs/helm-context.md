@@ -114,3 +114,20 @@ OpenCode inbox, withholds its acknowledgement and repeats the identical
 delivery. Both results must be `unknown` with exactly one send attempt.
 The busy checks require an active model turn when the second delivery
 arrives. Record a missed busy window separately from a confirmed policy failure.
+
+If a managed endpoint changes from idle to busy between resolution and
+the final pre-send check, the journal records a rejection with reason
+`busy`. Completion or replacement of the selected turn yields `stale-turn`.
+Neither transition posts a message. Retrying the same delivery returns
+the recorded reason. The local Codex probe holds the synthetic response
+until it observes the busy refusal. The live probe logs each repeat
+inspection and whether the original turn has completed.
+
+For live OpenCode, first check the selected inbox and both sibling inboxes.
+The prompt contains no marker. Join text parts within a single assistant
+message and require the complete delivery ID. Check all three histories
+after acknowledgement. After 60 unsuccessful polls, distinguish an active
+session (`still-running`), missing assistant text (`no-assistant-text`) and
+different output (`marker-mismatch`). A model error fails immediately.
+Diagnostics report only the outcome and elapsed time, excluding response
+text, credentials and provider error details.

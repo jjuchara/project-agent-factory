@@ -148,3 +148,27 @@ test('managed Codex route reinspects native cwd and never reports model acceptan
   registrations = [{ ...row, identity: { ...row.identity, activationId: 'different' } }]
   assert.equal((await adapter.send(found, 'stale', packet, signal)).status, 'rejected')
 })
+
+test('Codex reinspection distinguishes activation from completion and journals refusal without posting', async () => {
+  const row = { ...endpoint('race'), root: second, capabilities: ['context.receive', 'context.steer'] }
+  const storage = join(root, 'race')
+  mkdirSync(storage)
+  for (const [states, reason] of [[['active'], 'busy'], [['idle', 'active'], 'busy'], [['active', 'idle'], 'stale-turn']]) {
+    const calls = []
+    const route = codexContextRoute(async method => {
+      calls.push(method)
+      return { thread: { id: 'race', cwd: second, status: { type: states[calls.length - 1] } } }
+    }, () => 'first')
+    const deliveryId = states.join('-')
+    const options = {
+      deliveryId, packet: exportContext(draft, source, target, now, fingerprint).package,
+      source, target: row, targetAuthority: { ...authority, capabilities: row.capabilities },
+      workspaces, fingerprint, adapter: managedContextAdapter(() => [row], route),
+      journal: deliveryJournal(storage), timeoutMs: 2000,
+      expectedTurnId: reason === 'stale-turn' ? 'first' : undefined,
+    }
+    assert.deepEqual(await deliverContext(options), { deliveryId, status: 'rejected', reason })
+    assert.equal((await deliverContext(options)).reason, reason)
+    assert.deepEqual(calls, states.map(() => 'thread/read'))
+  }
+})

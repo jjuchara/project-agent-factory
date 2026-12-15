@@ -9,6 +9,7 @@ import { createRequire } from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
 import { buildSync } from 'esbuild'
 
+import { openCodeAck } from './helm-native-ack.mjs'
 import { nativeTimeouts } from './helm-native-timeouts.mjs'
 
 const limits = nativeTimeouts(process.env.HELM_ACCEPT_EMULATED)
@@ -36,12 +37,14 @@ const env = {
   OPENCODE_DISABLE_AUTOUPDATE: 'true', OPENCODE_DISABLE_MODELS_FETCH: 'true',
 }
 const modelRequests = []
+const handoffGate = Promise.withResolvers()
 const provider = createServer(async (request, response) => {
   const parts = []
   for await (const part of request) parts.push(part)
-  modelRequests.push(Buffer.concat(parts).toString('utf8'))
-  const id = 'synthetic-response-' + modelRequests.length
-  const modelRequest = JSON.parse(modelRequests.at(-1))
+  const raw = Buffer.concat(parts).toString('utf8')
+  const id = 'synthetic-response-' + modelRequests.push(raw)
+  if (raw.includes(marker)) await handoffGate.promise
+  const modelRequest = JSON.parse(raw)
   const task = modelRequest.input?.flatMap(message => message.content ?? [])
     .map(part => part.text).find(text => text?.startsWith('{"schemaVersion":1,"jobId":'))
   const job = task && JSON.parse(task)
@@ -297,8 +300,7 @@ try {
       workspaces, fingerprint: () => undefined, adapter, journal, timeoutMs,
     })
   }
-  async function checkBusy(adapter, target, id) {
-    const receipt = await handoff(adapter, target, id)
+  function checkBusy(target, receipt) {
     assert.equal(receipt.status, 'rejected', JSON.stringify(receipt))
     assert.equal(receipt.reason, 'busy', JSON.stringify(receipt))
     console.log(target.identity.provider + ' refused a second delivery while busy')
@@ -306,7 +308,35 @@ try {
   const codexReceipt = await handoff(codexAdapter, codexRows[1], marker)
   assert.equal(codexReceipt.status, 'delivered')
   assert.equal(typeof codexReceipt.nativeReceiptId, 'string')
-  if (verifyDelivery) await checkBusy(codexAdapter, codexRows[1], marker + '-busy')
+  if (verifyDelivery || !liveCodex) {
+    const completed = () => events.some(event => event.method === 'turn/completed' &&
+      event.params.threadId === selectedThread && event.params.turn.id === codexReceipt.nativeReceiptId)
+    const route = codexContextRoute(rpc, () => undefined)
+    let missedWindow = false
+    const probe = managedContextAdapter(() => codexRows, {
+      async inspect(id, signal) {
+        const state = await route.inspect(id, signal)
+        missedWindow ||= completed()
+        console.log('Codex repeat inspection', state?.state, 'first turn completed:', missedWindow)
+        return state
+      },
+      // Never launch an unintended second turn if the first one has finished.
+      async post() {
+        missedWindow = true
+        throw new Error('Codex busy window missed')
+      },
+    })
+    try {
+      if (!liveCodex) await spin(() => modelRequests.some(value => value.includes(marker)), 'Held Codex request')
+      const repeat = await handoff(probe, codexRows[1], marker + '-busy')
+      assert.ok(!missedWindow, 'Codex busy window missed before refusal')
+      checkBusy(codexRows[1], repeat)
+    } finally {
+      handoffGate.resolve()
+    }
+    await spin(completed, 'First Codex turn completion')
+    console.log('Codex first turn completion confirmed')
+  }
   let acknowledged
   if (liveCodex) {
     const targetId = codexRows[1].identity.sessionId
@@ -444,22 +474,27 @@ try {
     }
     if (liveCross) {
       const selectedId = openRows[2].identity.sessionId
+      for (const row of openRows) {
+        const inbox = await native('session/' + row.identity.sessionId + '/inbox')
+        assert.equal(JSON.stringify(inbox).includes(openDeliveryId), row.identity.sessionId === selectedId,
+          'OpenCode marker must be queued only in the selected inbox')
+      }
+      const started = Date.now()
       await native('session/' + selectedId + '/prompt', 'POST', {
         text: 'State the exact deliveryId in the queued HeLm context. Reply without using tools.',
         resume: true, delivery: 'queue',
       })
-      if (verifyDelivery) await checkBusy(openAdapter, openRows[2], marker + '-oc-busy')
-      let accepted = false
-      for (let attempt = 0; attempt < 60; attempt++) {
-        const history = await native('experimental/session/' + selectedId + '/export')
-        const assistant = history.messages.filter(message => message.type === 'assistant')
-        accepted = assistant.some(message => message.content?.some(part =>
-          part.type === 'text' && part.text?.includes(openDeliveryId)))
-        if (accepted) break
-        if (assistant.some(message => message.error)) throw new Error('OpenCode model step returned an error')
+      if (verifyDelivery) checkBusy(openRows[2], await handoff(openAdapter, openRows[2], marker + '-oc-busy'))
+      let outcome
+      for (let attempt = 1; attempt <= 60; attempt++) {
+        const running = attempt === 60 && Object.hasOwn(await native('session/active'), selectedId)
+        const history = await native(openRoot + '/export')
+        outcome = openCodeAck(history.messages, openDeliveryId, running)
+        if (outcome === 'acknowledged' || outcome === 'model-error' || attempt === 60) break
         await delay(1000)
       }
-      assert.ok(accepted, 'OpenCode assistant output did not contain the correlated marker')
+      console.log('OpenCode marker:', outcome, 'elapsed ms:', Date.now() - started)
+      assert.equal(outcome, 'acknowledged', 'OpenCode assistant marker: ' + outcome)
       for (const [index, row] of openRows.entries()) {
         const history = await native('experimental/session/' + row.identity.sessionId + '/export')
         assert.equal(JSON.stringify(history).includes(openDeliveryId), index === 2)
@@ -502,6 +537,7 @@ try {
     if (!liveCross) console.log('OpenCode 2.4.1 native transport: exact native cwd verified and queue acknowledged without model wake-up')
   }
 } finally {
+  handoffGate.resolve()
   for (const timer of timers) clearTimeout(timer)
   for (const socket of sockets) socket.close()
   const closed = children.map(child => new Promise(resolve => {

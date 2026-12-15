@@ -19,6 +19,7 @@ type Entry = Receipt & { fingerprint: string }
 export type TransportReply = {
   deliveryId: string
   status: 'queued' | 'delivered' | 'accepted' | 'rejected'
+  reason?: 'busy' | 'stale-turn'
   nativeReceiptId?: string
 }
 
@@ -124,6 +125,9 @@ export async function deliverContext(options: {
       const reply = await adapter.send(endpoint, deliveryId, validated.package, controller.signal)
       if (reply?.deliveryId !== deliveryId || !['queued', 'delivered', 'accepted', 'rejected'].includes(reply.status)) {
         return { deliveryId, status: 'unknown', reason: 'unmatched-receipt' }
+      }
+      if (reply.status === 'rejected' && (reply.reason === 'busy' || reply.reason === 'stale-turn')) {
+        return reject(reply.reason)
       }
       const nativeReceiptId = reply.nativeReceiptId
       return typeof nativeReceiptId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(nativeReceiptId)
