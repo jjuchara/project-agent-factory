@@ -149,7 +149,7 @@ try {
     const server = start(codex, ['app-server', ...config, '--listen', address], selectedEnv)
     server.stdout.resume()
     openConnection = async () => {
-      for (let attempt = 0; attempt < 30; attempt++) {
+      for (let attempt = 0; attempt < limits.codexConnectAttempts; attempt++) {
         const socket = new WebSocket(address)
         const opened = await new Promise(resolve => {
           socket.addEventListener('open', () => resolve(true), { once: true })

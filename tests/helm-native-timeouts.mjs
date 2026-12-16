@@ -4,6 +4,7 @@ export function nativeTimeouts(flag) {
   return {
     rpcMs: method => emulated && (method === 'initialize' || method === 'thread/start') ? 120_000 : 10_000,
     startupMs: emulated ? 120_000 : 8000,
+    codexConnectAttempts: emulated ? 1200 : 30,
     setupAttempts: emulated ? 2400 : undefined,
     requestMs(path, method) {
       if (!emulated || method !== 'POST') return 5000

@@ -25,6 +25,8 @@ For a full-system emulator, set `HELM_ACCEPT_EMULATED=1` when running
 120 seconds each for OpenCode startup, session creation (`POST session`)
 and explicit model startup (`POST session/:id/prompt`) after queue acknowledgement.
 Codex `initialize` and `thread/start` each get 120 seconds. Other RPCs keep their ten-second limit.
+The Codex attach check retries the local App Server WebSocket connection
+up to 1200 times at 100 ms intervals in emulation (30 attempts otherwise).
 Codex warmup turns also get 2400 polling attempts at 50 ms intervals.
 Other HTTP calls retain their five-second limit. Delivery, cancellation,
 receipts and runtime adapters are unchanged. Record the guest configuration
