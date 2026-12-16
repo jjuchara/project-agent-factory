@@ -9,10 +9,11 @@ Complete development and verify macOS, Linux/Unix, and Windows on ARM64 in
 the applicable environments. x86-64 runs are optional during development
 and do not gate development tasks.
 
-After development and ARM64 verification are complete, run the required
-Ubuntu 24.04 LTS, Windows 10 22H2, and Windows 11 25H2 checks on separate
-x86-64 machines. Each result qualifies the OS, architecture, and environment
-actually exercised. HeLm 1.0 release acceptance requires the full matrix below.
+Before uploading the release candidate (RC), run the required Ubuntu 24.04 LTS
+and Windows 10 22H2 checks on separate x86-64 machines. Windows 11 25H2
+x86-64 is optional for RC upload. After upload, verify the candidate's SHA-256
+and run all four Windows 11 checks against that artifact for final HeLm 1.0
+acceptance. Each result qualifies only the environment actually exercised.
 
 A separate full-system x86-64 guest may qualify under emulation. Label the
 result as emulated and record the hypervisor version, host architecture,
@@ -40,8 +41,10 @@ separately since the flag does not detect the host architecture.
 | Linux/Unix, first reference host Ubuntu 24.04 LTS x86_64 | Bash in a standalone terminal | Herdr TUI 0.9.5 local pane | VS Code 1.150.0 integrated terminal | DSH web and Cordis overlay |
 | Windows, 10 22H2 and 11 25H2 x86_64 | PowerShell 7 in a standalone terminal | Herdr TUI 0.9.5 native local pane | VS Code 1.150.0 integrated PowerShell 7 | DSH web and Cordis overlay |
 
-All 12 cells are required for release acceptance. Windows uses one installer
-and guide. Run the same suite in all four environments on both Windows versions, with the same
+The RC requires four environments each on macOS, Ubuntu and Windows 10
+(12 combinations). Track the four Windows 11 runs separately as `unverified`
+until tested after upload. Windows uses one installer and guide.
+Run the same suite on both Windows versions, with the same
 observable behavior. Record the exact OS build, architecture, shell, host version,
 and package source for each run. Qualify additional Linux/Unix builds separately.
 
