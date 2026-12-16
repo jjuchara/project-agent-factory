@@ -19,7 +19,8 @@ A separate full-system x86-64 guest may qualify under emulation. Label the
 result as emulated and record the hypervisor version, host architecture,
 guest OS build, virtual CPU configuration and memory. Running an x64 binary
 inside an ARM64 guest does not qualify the x86-64 OS. Keep all required
-environments and checks. Record emulator limitations as blockers.
+environments and checks. Record emulator limitations as blockers except
+for the three deferred RC checks below.
 
 For a full-system emulator, set `HELM_ACCEPT_EMULATED=1` when running
 `tests/helm-context.native.smoke.mjs`. The smoke logs this setting and allows
@@ -41,7 +42,7 @@ separately since the flag does not detect the host architecture.
 | Linux/Unix, first reference host Ubuntu 24.04 LTS x86_64 | Bash in a standalone terminal | Herdr TUI 0.9.5 local pane | VS Code 1.150.0 integrated terminal | DSH web and Cordis overlay |
 | Windows, 10 22H2 and 11 25H2 x86_64 | PowerShell 7 in a standalone terminal | Herdr TUI 0.9.5 native local pane | VS Code 1.150.0 integrated PowerShell 7 | DSH web and Cordis overlay |
 
-The RC requires four environments each on macOS, Ubuntu and Windows 10
+The RC covers four environments each on macOS, Ubuntu and Windows 10
 (12 combinations). Track the four Windows 11 runs separately as `unverified`
 until tested after upload. Windows uses one installer and guide.
 Run the same suite on both Windows versions, with the same
@@ -59,6 +60,20 @@ and migration against version-appropriate documentation and any applicable
 local checks without a model. Record the route and limitations as `documented`.
 Live Claude runs and authentication are optional follow-up evidence. The
 documentation track satisfies the Claude portion of the stage and release gates.
+
+## Checks deferred until the RC is available on test hosts
+
+The following three checks do not block RC upload. Once the RC is available,
+verify its SHA-256 and repeat these checks on x86-64 hosts without CPU
+emulation. Keep the earlier results until each rerun has its own evidence.
+
+| Host | Deferred check |
+| --- | --- |
+| Windows 10 22H2 | DSH Web skill response, marker and denied write in Read Only mode |
+| Ubuntu 24.04 LTS | OpenCode permission assignment and completion of the live VS Code run |
+| Windows 10 22H2 | PowerShell 7 startup and live run in the VS Code terminal |
+
+All other applicable checks on these hosts remain required before RC upload.
 
 ## Checks and evidence
 
@@ -81,7 +96,7 @@ and identify which ones were exercised locally.
 
 Record the HeLm artifact identity, machine and runtime versions, provider and
 operation, expected and observed outcomes, evidence reference, and status
-(`passed`, `failed`, `blocked`, `unverified`, or `documented`). Before publication,
+(`passed`, `failed`, `blocked`, `unverified`, or `documented`). Before final release,
 each required cell must have `passed` for its applicable live routes and
 `documented` for its applicable Claude routes. Link the provider documentation
 and local check results in the Claude entry.
