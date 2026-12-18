@@ -80,3 +80,4 @@ combine the checksums using the published filenames. Verify those files
 after download. The workflow does not publish releases or run live providers.
 Windows Server results cover packaging only. Keep desktop qualification
 in the [acceptance matrix](helm-release-acceptance.md).
+On Windows the smoke uses a dedicated canonical temporary directory for project bindings.

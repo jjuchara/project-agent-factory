@@ -45,6 +45,13 @@ jobs:
             $digest, $name = $line -split '  '
             if ((Get-FileHash (Join-Path candidate $name) -Algorithm SHA256).Hash -ne $digest) { throw $name }
           }
+          if ($IsWindows) {
+            node -e "const fs=require('node:fs'), dir=require('node:os').tmpdir(); console.log('Canonical temp:', fs.realpathSync(dir) === dir)"
+            $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP helm-install)
+            $env:TEMP = node -p "require('node:fs').realpathSync(process.argv[1])" $scratch.FullName
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $env:TMP = $env:TEMP
+          }
           node tests/helm-bundle.smoke.mjs $archive $manifest.sha256
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
