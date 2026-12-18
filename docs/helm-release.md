@@ -67,3 +67,16 @@ outputs. Retain accepted bytes under their digest. Never replace a candidate
 in place. The smoke uses disposable projects and a second local fixture build
 for update and rollback. Run it on the matching host. Publication requires
 separate approval and [release acceptance](helm-release-acceptance.md).
+
+## RC.3 build branch
+
+Pushes to `rc/helm-1.0.0-rc.3` run the [package workflow](../.github/workflows/helm-rc3.yml)
+on Ubuntu 24.04 and Windows Server 2022 x64 with Node 24.22.3 and Go 1.25.2.
+The read-only job uploads each archive, manifest and checksum list after
+the bundle smoke passes. Build macOS arm64 separately using the local
+procedure above. Download each job artifact into a separate directory.
+For publication prefix each external manifest with the archive stem and
+combine the checksums using the published filenames. Verify those files
+after download. The workflow does not publish releases or run live providers.
+Windows Server results cover packaging only. Keep desktop qualification
+in the [acceptance matrix](helm-release-acceptance.md).

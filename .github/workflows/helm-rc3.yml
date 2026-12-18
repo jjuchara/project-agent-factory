@@ -1,0 +1,55 @@
+name: HeLm RC.3 packages
+on:
+  push:
+    branches: [rc/helm-1.0.0-rc.3]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.2'
+          cache: false
+      - run: npm ci
+      - name: Build and test the exact archive
+        shell: pwsh
+        run: |
+          $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
+          $base = Split-Path $node
+          if ($IsLinux) { $base = Split-Path $base }
+          $license = Join-Path $base LICENSE
+          if (!(Test-Path $license)) {
+            $license = Join-Path $env:RUNNER_TEMP NODE-LICENSE
+            Invoke-WebRequest https://raw.githubusercontent.com/nodejs/node/v24.22.3/LICENSE -OutFile $license
+          }
+          node scripts/build-helm-release.mjs candidate $node $license 1.0.0-rc.3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $manifest = Get-Content candidate/manifest.json -Raw | ConvertFrom-Json
+          $archive = Join-Path (Resolve-Path candidate).Path $manifest.archive
+          foreach ($line in Get-Content candidate/SHA256SUMS) {
+            $digest, $name = $line -split '  '
+            if ((Get-FileHash (Join-Path candidate $name) -Algorithm SHA256).Hash -ne $digest) { throw $name }
+          }
+          node tests/helm-bundle.smoke.mjs $archive $manifest.sha256
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helm-${{ runner.os }}-amd64
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
