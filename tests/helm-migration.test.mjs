@@ -107,3 +107,21 @@ test('migration reports conflicting ownership, registration, links and destinati
   writeFileSync(path, JSON.stringify(state))
   assert.deepEqual(plan(root).worktrees[0].conflicts, ['invalid-or-unsafe-legacy-inventory'])
 })
+
+test('only the exact single local OpenCode bridge can be retained', async () => {
+  const root = mkdtempSync(join(temp, 'bridge-'))
+  await fixture(root, 'browser-testing')
+  const config = '.opencode/opencode.jsonc'
+  mkdirSync(join(root, '.opencode'), { recursive: true })
+  const relative = '../.projectAgents/activation/opencode'
+  const absolute = join(root, '.projectAgents/activation/opencode')
+  function conflicts(value) {
+    writeFileSync(join(root, config), JSON.stringify(value))
+    return plan(root).worktrees[0].conflicts
+  }
+  for (const bridge of [absolute, relative]) assert.deepEqual(conflicts({ plugins: [bridge] }), [])
+  for (const value of [
+    { plugins: ['../' + relative] }, { plugins: [relative + '/../../other'] },
+    { plugins: [relative, 'other'] }, { plugins: [relative], extra: true },
+  ]) assert.ok(conflicts(value).includes('registration-occupied:' + config))
+})

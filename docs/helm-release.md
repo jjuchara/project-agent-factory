@@ -68,9 +68,9 @@ in place. The smoke uses disposable projects and a second local fixture build
 for update and rollback. Run it on the matching host. Publication requires
 separate approval and [release acceptance](helm-release-acceptance.md).
 
-## RC.3 build branch
+## RC.4 build branch
 
-Pushes to `rc/helm-1.0.0-rc.3` run the [package workflow](../.github/workflows/helm-rc3.yml)
+Pushes to `rc/helm-1.0.0-rc.4` run the [package workflow](../.github/workflows/helm-rc4.yml)
 on Ubuntu 24.04 and Windows Server 2022 x64 with Node 24.22.3 and Go 1.25.2.
 The read-only job uploads each archive, manifest and checksum list after
 the bundle smoke passes. Build macOS arm64 separately using the local

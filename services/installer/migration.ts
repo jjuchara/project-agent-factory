@@ -201,7 +201,9 @@ function preview(root: string) {
   if (profile?.opencode?.enabled && inspect(config) === 'file' && inspect(kit + '/activation/opencode/index.mjs') === 'file') {
     try {
       const value = JSON.parse(read(config)!.bytes.toString())
-      retainOpenCode = JSON.stringify(value) === JSON.stringify({ plugins: [join(root, kit, 'activation', 'opencode')] })
+      const bridge = kit + '/activation/opencode'
+      retainOpenCode = [join(root, bridge), '../' + bridge].some(path =>
+        JSON.stringify(value) === JSON.stringify({ plugins: [path] }))
     } catch { /* Custom JSONC requires review. */ }
   }
   const registrationPlan = providers.map(({ provider, legacy, target, settings }) => {

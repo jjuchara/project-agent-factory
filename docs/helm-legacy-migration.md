@@ -98,8 +98,11 @@ Run the preview at the main worktree. A bundled preview includes the
 deployment paths and hashes. Review the new standalone binding, the
 compatibility link and every worktree before granting approval. Existing
 bindings, mixed BDD capabilities, a reserved legacy runtime directory or
-occupied deployment paths prevent the cutover. A config containing only the
-absolute legacy OpenCode plugin entry can remain in place.
+occupied deployment paths prevent the cutover. With OpenCode enabled and its local bridge present, the
+only supported existing configuration is a single `plugins` entry in
+`.opencode/opencode.jsonc` pointing to the absolute legacy bridge or exactly
+`../.projectAgents/activation/opencode`. Migration preserves this file.
+Additional keys, plugins and other relative paths require review.
 
 Run `helm-project project migrate apply` from the anchor with
 `{"approvedPlanDigest":"<planDigest>"}` on stdin. The local CLI rechecks
@@ -139,7 +142,7 @@ only covers registrations created with local ownership evidence.
 
 Use a private clone without a remote and a linked worktree for a reversible
 pilot. Preserve the current working changes in one copy. Before recording
-the baseline, retarget absolute provider paths in each copy to that copy's
+the baseline, retain the supported relative bridge and retarget absolute provider paths in each copy to that copy's
 own bridge. Verify its provenance before loading it. Compare the migration
 preview from both worktrees and stop on any difference or conflict.
 

@@ -58,6 +58,10 @@ async function exercise(first, second, kind) {
     'commit', '--allow-empty', '-m', 'fixture')
   git(root, 'worktree', 'add', '--detach', linked)
   for (const cwd of [root, linked]) cpSync(fixture, cwd, { recursive: true })
+  const config = join(linked, '.opencode/opencode.jsonc')
+  mkdirSync(dirname(config), { recursive: true })
+  writeFileSync(config, JSON.stringify({ plugins: ['../.projectAgents/activation/opencode'] }))
+  const configDigest = sha(config)
   const call = (command, input, fail) => run(root, first, 'project migrate ' + command, input, fail)
   const session = await import(pathToFileURL(join(root, '.projectAgents/testing/specification-cli.mjs')))
   const preview = call('plan')
@@ -72,6 +76,9 @@ async function exercise(first, second, kind) {
   writeFileSync(managed, original)
   assert.equal(call('apply', approval).state, 'migrated')
   assert.equal(call('apply', approval).state, 'current')
+  assert.equal(sha(config), configDigest)
+  assert.equal(realpathSync(join(dirname(config), JSON.parse(readFileSync(config)).plugins[0])),
+    join(linked, slug + '-helm/activation/opencode'))
   const scopes = []
   for (const cwd of [root, linked]) {
     const target = join(cwd, slug + '-helm')
